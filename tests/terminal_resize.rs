@@ -4335,6 +4335,7 @@ const END_SYNCHRONIZED_UPDATE: &[u8] = b"\x1b[?2026l";
 /// show while it processes `raw` from its scrollback purge on: one when each synchronized
 /// update ends, and one after each run of output written outside an update. The second value
 /// is whether an update is still open at the end of `raw`, so nothing after it was shown yet.
+#[allow(clippy::expect_used)]
 fn screens_shown_from_purge(raw: &[u8], rows: u16, cols: u16) -> (Vec<Vec<String>>, bool) {
     let marker_at = |from: usize, until: usize| {
         raw[from..until].windows(BEGIN_SYNCHRONIZED_UPDATE.len()).position(|window| {
