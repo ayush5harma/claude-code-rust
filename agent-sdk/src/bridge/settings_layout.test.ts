@@ -82,6 +82,10 @@ test("settings fixture agrees on semantic forms and independently named pane ass
     "sandbox.credentials": "sandbox",
     "sandbox.ripgrep": "sandbox",
     idleCompaction: "memory",
+    "permissions.denyInsteadOfPrompting": "permissions",
+    bashEditDiffEnabled: "general",
+    syncClaudeAiSkills: "general",
+    syncClaudeAiPlugins: "general",
     "permissions.allow": "permissions",
     model: "general",
   };
