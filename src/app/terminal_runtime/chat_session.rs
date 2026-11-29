@@ -214,6 +214,16 @@ impl<I: TerminalIo> ChatTerminalSession<I> {
 
     pub(super) fn suspend_for_fullscreen(&mut self, app: &mut App) {
         app.chat_render.invalidate_live_anchor();
+        // The fullscreen surface draws without this session; it must not inherit a held update.
+        if let Err(err) = self.terminal.release_held_replay_frame(true, Instant::now()) {
+            tracing::warn!(
+                target: crate::logging::targets::APP_RENDER,
+                event_name = "inline_chat_replay_frame_release_failed",
+                message = "failed to end the replay update before fullscreen",
+                outcome = "failure",
+                error_message = %err,
+            );
+        }
         tracing::debug!(
             target: crate::logging::targets::APP_RENDER,
             event_name = "inline_chat_fullscreen_suspended",
@@ -246,7 +256,13 @@ impl<I: TerminalIo> ChatTerminalSession<I> {
     }
 
     pub(super) fn update(&mut self, app: &mut App) -> anyhow::Result<()> {
-        self.update_with_budget(app, None)
+        let updated = self.update_with_budget(app, None);
+        // A replay that stops at mutable content asks for one more draw of the live suffix,
+        // so the screen is final only when no draw is pending either.
+        let settled =
+            updated.is_err() || (!self.has_pending_work() && !app.surface_dirty.chat.repaint);
+        let released = self.terminal.release_held_replay_frame(settled, Instant::now());
+        updated.and(released)
     }
 
     fn update_with_budget(

@@ -6,9 +6,11 @@ use crate::ui::layout_control::replay_row_budget;
 use anyhow::{Context, anyhow, bail};
 use crossterm::SynchronizedUpdate;
 use crossterm::cursor::MoveTo;
-use crossterm::queue;
 use crossterm::style::Print;
-use crossterm::terminal::{Clear, ClearType, DisableLineWrap};
+use crossterm::terminal::{
+    BeginSynchronizedUpdate, Clear, ClearType, DisableLineWrap, EndSynchronizedUpdate,
+};
+use crossterm::{execute, queue};
 use ratatui::backend::{Backend, CrosstermBackend};
 use ratatui::layout::{Position, Rect};
 use ratatui::text::Line;
@@ -18,6 +20,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::error::Error;
 use std::fmt;
 use std::io::{Stdout, Write};
+use std::time::{Duration, Instant};
 
 type InlineTerminal<I> =
     Terminal<super::tracked_cursor_backend::TrackedCursorBackend<<I as TerminalIo>::Backend>>;
@@ -31,6 +34,8 @@ pub(super) trait TerminalIo: Clone {
     fn clear_lines(&self, rows: std::ops::Range<u16>) -> anyhow::Result<()>;
     fn append_blank_lines(&self, bottom: u16, rows: u16) -> anyhow::Result<()>;
     fn purge(&self) -> anyhow::Result<()>;
+    /// Opens or closes a synchronized update that outlives a single draw.
+    fn set_synchronized_update(&self, active: bool) -> anyhow::Result<()>;
     fn synchronized<T>(&self, draw: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T>;
 }
 
@@ -72,6 +77,15 @@ impl TerminalIo for NativeTerminalIo {
             .write_all(PURGE_REPLAY_CLEAR_ANSI.as_bytes())
             .context("failed to queue purge replay clear")?;
         stdout.flush().context("failed to flush purge replay clear")
+    }
+    fn set_synchronized_update(&self, active: bool) -> anyhow::Result<()> {
+        let mut stdout = std::io::stdout();
+        if active {
+            execute!(stdout, BeginSynchronizedUpdate)
+        } else {
+            execute!(stdout, EndSynchronizedUpdate)
+        }
+        .context("failed to write synchronized update mode")
     }
     fn synchronized<T>(&self, draw: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T> {
         std::io::stdout()
@@ -219,7 +233,18 @@ pub(super) struct ChatTerminal<I: TerminalIo = NativeTerminalIo> {
     pending_history: VecDeque<PendingHistoryBatch>,
     replay: Option<ReplayState>,
     pending_native_clear_reason: Option<&'static str>,
+    /// When the synchronized update that hides a purge replay began.
+    held_replay_frame: Option<Instant>,
 }
+
+/// How long a purge replay may keep the terminal on its last shown screen.
+///
+/// A replay inserts the transcript over many draws: measured on the render corpus at 40x120,
+/// 110 synchronized updates, each showing the screen further through the transcript. Holding
+/// one update open from the purge until the replay settles shows only the final screen, but it
+/// also hides typing echoed meanwhile. Ghostty ends an update left open after 1000 ms
+/// (`sync_reset_ms` in its termio thread); this limit keeps that decision with the app.
+const HELD_REPLAY_FRAME_LIMIT: Duration = Duration::from_millis(750);
 
 #[derive(Debug)]
 struct ReplayState {
@@ -291,6 +316,7 @@ impl<I: TerminalIo> ChatTerminal<I> {
             pending_history: VecDeque::new(),
             replay: None,
             pending_native_clear_reason: None,
+            held_replay_frame: None,
         }
     }
 
@@ -302,6 +328,12 @@ impl<I: TerminalIo> ChatTerminal<I> {
         let snapshot =
             self.io.snapshot().context("failed to read terminal size before purge replay")?;
         let (terminal_width, terminal_height) = (snapshot.width, snapshot.height);
+        // The purge and every replay draw up to the settled screen reach the terminal as one
+        // update. A purge during a held replay (a split delivers more than one size) joins it.
+        if self.held_replay_frame.is_none() {
+            self.io.set_synchronized_update(true)?;
+            self.held_replay_frame = Some(Instant::now());
+        }
         self.io.purge()?;
 
         self.reset_after_purge_replay_clear(terminal_width, terminal_height);
@@ -453,40 +485,79 @@ impl<I: TerminalIo> ChatTerminal<I> {
     where
         F: FnOnce(&mut ratatui::Frame<'_>, Rect),
     {
-        self.io.clone().synchronized(|| -> anyhow::Result<ChatDrawOutcome> {
-            let snapshot = chat_frame.terminal;
-            ensure_terminal_snapshot(&self.io, snapshot, "draw_start")?;
-            // Insert history before allocating the live viewport. A full-height
-            // live window must not consume the capacity needed to restore scrollback.
-            if self.has_pending_history_rows() {
-                self.ensure_chat_geometry(1, snapshot)?;
-            }
-            let flushed_history = self.flush_queued_history(snapshot)?;
-            self.ensure_chat_geometry(chat_frame.requested_inline_height, snapshot)?;
-            let viewport_area = self.draw_mutable_viewport(snapshot, render_mutable)?;
+        if self.held_replay_frame.is_some() {
+            return self.draw_chat_frame_contents(chat_frame, render_mutable);
+        }
+        self.io.clone().synchronized(|| self.draw_chat_frame_contents(chat_frame, render_mutable))
+    }
 
-            self.state.area = Some(viewport_area);
-            self.mark_area_owned(viewport_area, snapshot.height, "viewport_draw");
-            tracing::debug!(
-                target: crate::logging::targets::APP_RENDER,
-                event_name = "inline_chat_terminal_draw_transaction",
-                message = "chat terminal owner completed draw transaction",
-                outcome = "success",
-                terminal_width = snapshot.width,
-                terminal_height = snapshot.height,
-                requested_height = chat_frame.requested_inline_height,
-                final_height = viewport_area.height,
-                viewport_top = viewport_area.top(),
-                owned_top = self.state.owned_top,
-                owned_bottom = self.state.owned_bottom,
-                flushed_rows = flushed_history.flushed_rows,
-                confirmed_ids = flushed_history.confirmed_ids.len(),
-                replay_complete = flushed_history.replay_complete,
-                replay_incomplete = flushed_history.replay_incomplete,
-            );
+    fn draw_chat_frame_contents<F>(
+        &mut self,
+        chat_frame: ChatDrawRequest,
+        render_mutable: F,
+    ) -> anyhow::Result<ChatDrawOutcome>
+    where
+        F: FnOnce(&mut ratatui::Frame<'_>, Rect),
+    {
+        let snapshot = chat_frame.terminal;
+        ensure_terminal_snapshot(&self.io, snapshot, "draw_start")?;
+        // Insert history before allocating the live viewport. A full-height
+        // live window must not consume the capacity needed to restore scrollback.
+        if self.has_pending_history_rows() {
+            self.ensure_chat_geometry(1, snapshot)?;
+        }
+        let flushed_history = self.flush_queued_history(snapshot)?;
+        self.ensure_chat_geometry(chat_frame.requested_inline_height, snapshot)?;
+        let viewport_area = self.draw_mutable_viewport(snapshot, render_mutable)?;
 
-            Ok(ChatDrawOutcome { viewport_area, flushed_history })
-        })
+        self.state.area = Some(viewport_area);
+        self.mark_area_owned(viewport_area, snapshot.height, "viewport_draw");
+        tracing::debug!(
+            target: crate::logging::targets::APP_RENDER,
+            event_name = "inline_chat_terminal_draw_transaction",
+            message = "chat terminal owner completed draw transaction",
+            outcome = "success",
+            terminal_width = snapshot.width,
+            terminal_height = snapshot.height,
+            requested_height = chat_frame.requested_inline_height,
+            final_height = viewport_area.height,
+            viewport_top = viewport_area.top(),
+            owned_top = self.state.owned_top,
+            owned_bottom = self.state.owned_bottom,
+            flushed_rows = flushed_history.flushed_rows,
+            confirmed_ids = flushed_history.confirmed_ids.len(),
+            replay_complete = flushed_history.replay_complete,
+            replay_incomplete = flushed_history.replay_incomplete,
+        );
+
+        Ok(ChatDrawOutcome { viewport_area, flushed_history })
+    }
+
+    /// Ends the update a purge replay holds open once nothing of the replay is left to draw
+    /// (`settled`), or once it has been held for [`HELD_REPLAY_FRAME_LIMIT`]; after the limit
+    /// the remaining replay draws are shown one by one again.
+    pub(super) fn release_held_replay_frame(
+        &mut self,
+        settled: bool,
+        now: Instant,
+    ) -> anyhow::Result<()> {
+        let Some(began) = self.held_replay_frame else {
+            return Ok(());
+        };
+        let held = now.saturating_duration_since(began);
+        if !settled && held < HELD_REPLAY_FRAME_LIMIT {
+            return Ok(());
+        }
+        self.held_replay_frame = None;
+        tracing::debug!(
+            target: crate::logging::targets::APP_RENDER,
+            event_name = "inline_chat_replay_frame_released",
+            message = "synchronized update held across a purge replay ended",
+            outcome = "success",
+            settled,
+            held_ms = u64::try_from(held.as_millis()).unwrap_or(u64::MAX),
+        );
+        self.io.set_synchronized_update(false)
     }
 
     fn ensure_chat_geometry(
@@ -1740,6 +1811,56 @@ mod tests {
             assert_once_in_order(&io, &outside);
         }
     }
+
+    #[test]
+    fn purge_replay_reaches_the_terminal_as_one_update_until_settled_or_the_limit() {
+        use super::test_io::Operation::SynchronizedUpdate;
+        let synchronized_updates = |io: &super::test_io::TestIo| {
+            io.take_operations()
+                .into_iter()
+                .filter(|operation| matches!(operation, SynchronizedUpdate(_)))
+                .collect::<Vec<_>>()
+        };
+        for settles in [true, false] {
+            let io = super::test_io::TestIo::new(32, 12);
+            let mut owner = ChatTerminal::with_io(0, io.clone());
+            let live = text_rows(&["live"]);
+            owner_draw(&mut owner, &io, &live);
+            assert_eq!(
+                synchronized_updates(&io),
+                [SynchronizedUpdate(true), SynchronizedUpdate(false)]
+            );
+
+            owner.reset_purge_replay("resize").unwrap();
+            // Read after the purge, so the hold began no later than this.
+            let began = std::time::Instant::now();
+            let id = output_id();
+            owner.queue_replay(
+                32,
+                vec![history_batch(HistoryBatchKind::Replay, &text_rows(&["history"]), id.clone())],
+                vec![id],
+                true,
+            );
+            owner_draw(&mut owner, &io, &live);
+            // A second size during the replay purges again inside the same update.
+            owner.reset_purge_replay("resize").unwrap();
+            owner_draw(&mut owner, &io, &live);
+            owner.release_held_replay_frame(false, began).unwrap();
+            assert_eq!(synchronized_updates(&io), [SynchronizedUpdate(true)], "held across draws");
+
+            let release_at = if settles { began } else { began + super::HELD_REPLAY_FRAME_LIMIT };
+            owner.release_held_replay_frame(settles, release_at).unwrap();
+            assert_eq!(synchronized_updates(&io), [SynchronizedUpdate(false)]);
+            owner.release_held_replay_frame(true, release_at).unwrap();
+            owner_draw(&mut owner, &io, &live);
+            assert_eq!(
+                synchronized_updates(&io),
+                [SynchronizedUpdate(true), SynchronizedUpdate(false)],
+                "later draws are their own updates again"
+            );
+        }
+    }
+
     #[test]
     fn visible_reset_discards_old_work_and_reuses_the_cleared_anchor() {
         for replay in [false, true] {

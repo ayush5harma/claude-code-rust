@@ -43,6 +43,9 @@ impl RuntimeIo for NativeTerminalIo {
 
 pub(crate) use release_guard::TerminalReleaseGuard;
 
+// One value per runtime, moved only on a surface switch: the chat variant's size costs
+// nothing worth boxing for.
+#[allow(clippy::large_enum_variant)]
 enum SurfaceTerminalSession<B: ratatui::backend::Backend> {
     Chat(ChatTerminalSession),
     Fullscreen(FullscreenTerminalSession<B>),
