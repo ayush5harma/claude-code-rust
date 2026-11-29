@@ -194,7 +194,7 @@ fn resolve_cwd(cwd: &str) -> String {
     normalize_resolved_path(&resolved.to_string_lossy())
 }
 
-fn normalize_resolved_path(resolved: &str) -> String {
+pub(crate) fn normalize_resolved_path(resolved: &str) -> String {
     // Windows canonicalizes to a verbatim path; Node's realpath does not.
     if let Some(share) = resolved.strip_prefix(r"\\?\UNC\") {
         format!(r"\\{share}")

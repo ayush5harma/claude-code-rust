@@ -176,14 +176,7 @@ fn resolve_destination(
     if requested.is_empty() {
         return Ok(Destination::Default { dir: cwd.to_path_buf(), stem: default_stem.to_owned() });
     }
-    let expanded = match (requested, home) {
-        ("~", Some(home)) => home.to_path_buf(),
-        (path, Some(home)) => match home_relative(path) {
-            Some(rest) => home.join(rest),
-            None => PathBuf::from(path),
-        },
-        (path, None) => PathBuf::from(path),
-    };
+    let expanded = expand_home(requested, home);
     if is_drive_relative(&expanded) {
         return Err(format!(
             "Not exporting: {requested} is relative to a drive's current directory. \
@@ -194,6 +187,19 @@ fn resolve_destination(
         ));
     }
     Ok(Destination::Explicit(if expanded.is_absolute() { expanded } else { cwd.join(expanded) }))
+}
+
+/// `~` and a leading `~/` (or `~\` on Windows) mean the home directory; anything else, or
+/// no known home, is the path as typed. Shared with `/add-dir`, which accepts the same spelling.
+pub(crate) fn expand_home(requested: &str, home: Option<&Path>) -> PathBuf {
+    match (requested, home) {
+        ("~", Some(home)) => home.to_path_buf(),
+        (path, Some(home)) => match home_relative(path) {
+            Some(rest) => home.join(rest),
+            None => PathBuf::from(path),
+        },
+        (path, None) => PathBuf::from(path),
+    }
 }
 
 /// The part after a leading `~/`, or after `~\` on Windows.
