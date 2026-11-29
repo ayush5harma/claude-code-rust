@@ -38,6 +38,7 @@ pub(crate) enum AppSlashCommand {
     Rewind,
     Reload,
     Export,
+    AddDir,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -363,6 +364,14 @@ pub(crate) const APP_SLASH_COMMANDS: &[AppSlashCommandSpec] = &[
         long_description: "Write the session's complete saved history to a Markdown file. Without a path it is created in the session directory under a new default name; an existing file is never overwritten.",
         args: NO_ARGS,
     },
+    AppSlashCommandSpec {
+        command: AppSlashCommand::AddDir,
+        name: "/add-dir",
+        usage: "Usage: /add-dir <path>",
+        short_description: "Add a working directory to this session",
+        long_description: "Let Claude read and edit files in another directory for the rest of this session. The path may be relative to the session directory or start with ~. It is not saved and does not carry over to a new or resumed session; use --add-dir or the additionalDirectories setting for that.",
+        args: NO_ARGS,
+    },
 ];
 
 impl AppSlashCommand {
@@ -406,6 +415,7 @@ impl AppSlashCommand {
             Self::Rewind => "/rewind",
             Self::Reload => "/reload",
             Self::Export => "/export",
+            Self::AddDir => "/add-dir",
         }
     }
 
@@ -416,7 +426,8 @@ impl AppSlashCommand {
     #[allow(clippy::too_many_lines)]
     pub(crate) fn submission_class(self, args: &[&str]) -> SubmissionClass {
         match self {
-            Self::Btw if args.is_empty() => SubmissionClass::Invalid,
+            // /add-dir, like /btw, has no default: it needs text after the name.
+            Self::Btw | Self::AddDir if args.is_empty() => SubmissionClass::Invalid,
             Self::Btw => SubmissionClass::Informational,
             Self::Cancel => {
                 if args.is_empty() {
@@ -509,8 +520,8 @@ impl AppSlashCommand {
                     SubmissionClass::Invalid
                 }
             }
-            // The optional path is read from the raw text, so any number of words is valid.
-            Self::Export => SubmissionClass::TurnExclusive,
+            // The path is read from the raw text, so any number of words is valid.
+            Self::Export | Self::AddDir => SubmissionClass::TurnExclusive,
         }
     }
 }

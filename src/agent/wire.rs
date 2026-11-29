@@ -157,6 +157,11 @@ pub enum BridgeCommand {
         session_id: String,
         agent: Option<String>,
     },
+    AddDirectory {
+        session_id: String,
+        /// Absolute, canonical, existing directory; Rust validates it before sending.
+        directory: String,
+    },
     SetUltracode {
         session_id: String,
         enabled: bool,
@@ -306,6 +311,7 @@ impl BridgeCommand {
             Self::SetEffort { .. } => "set_effort",
             Self::SetThinking { .. } => "set_thinking",
             Self::SetAgent { .. } => "set_agent",
+            Self::AddDirectory { .. } => "add_directory",
             Self::SetUltracode { .. } => "set_ultracode",
             Self::RefreshUltracode { .. } => "refresh_ultracode",
             Self::SetFastMode { .. } => "set_fast_mode",
@@ -356,6 +362,7 @@ impl BridgeCommand {
             | Self::SetEffort { session_id, .. }
             | Self::SetThinking { session_id, .. }
             | Self::SetAgent { session_id, .. }
+            | Self::AddDirectory { session_id, .. }
             | Self::SetUltracode { session_id, .. }
             | Self::RefreshUltracode { session_id }
             | Self::SetFastMode { session_id, .. }
@@ -412,6 +419,7 @@ impl BridgeCommand {
             | Self::SetEffort { .. }
             | Self::SetThinking { .. }
             | Self::SetAgent { .. }
+            | Self::AddDirectory { .. }
             | Self::SetUltracode { .. }
             | Self::RefreshUltracode { .. }
             | Self::SetFastMode { .. }
@@ -616,6 +624,10 @@ pub enum BridgeEvent {
         session_id: String,
         message: String,
     },
+    DirectoryAdded {
+        session_id: String,
+        directory: String,
+    },
     SkillsAndStylesReloaded {
         session_id: String,
         skills: types::ReloadOutcome,
@@ -749,6 +761,7 @@ impl BridgeEvent {
             Self::PluginInventory { .. } => "plugin_inventory",
             Self::RuntimeReloadHeld { .. } => "runtime_reload_held",
             Self::RuntimeReloadFailed { .. } => "runtime_reload_failed",
+            Self::DirectoryAdded { .. } => "directory_added",
             Self::SkillsAndStylesReloaded { .. } => "skills_and_styles_reloaded",
             Self::SkillsAndStylesReloadExpired { .. } => "skills_and_styles_reload_expired",
             Self::SessionReplaced { .. } => "session_replaced",
@@ -797,6 +810,7 @@ impl BridgeEvent {
             | Self::PluginInventory { session_id, .. }
             | Self::RuntimeReloadHeld { session_id, .. }
             | Self::RuntimeReloadFailed { session_id, .. }
+            | Self::DirectoryAdded { session_id, .. }
             | Self::SkillsAndStylesReloaded { session_id, .. }
             | Self::SkillsAndStylesReloadExpired { session_id, .. }
             | Self::SessionReplaced { session_id, .. }
@@ -853,6 +867,7 @@ impl BridgeEvent {
             | Self::PluginInventory { .. }
             | Self::RuntimeReloadHeld { .. }
             | Self::RuntimeReloadFailed { .. }
+            | Self::DirectoryAdded { .. }
             | Self::SkillsAndStylesReloaded { .. }
             | Self::SkillsAndStylesReloadExpired { .. }
             | Self::SessionReplaced { .. }

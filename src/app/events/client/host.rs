@@ -78,12 +78,28 @@ fn apply_skills_and_styles_reload_expired(app: &mut App, after_ms: u64) {
     notices::emit_system_notice(app, SystemSeverity::Error, &text);
 }
 
+/// The bridge sends this only after the SDK accepted the directory, so it is the one place
+/// `/add-dir` reports success. An answer for a session that is no longer active is dropped.
+fn apply_directory_added(app: &mut App, session_id: &str, directory: &str) {
+    let active =
+        app.session_runtime.session_id.as_ref().is_some_and(|id| id.to_string() == session_id);
+    if !active {
+        return;
+    }
+    if matches!(app.turn.pending_command_ack, Some(PendingCommandAck::AddDirectory)) {
+        session::clear_pending_command(app);
+    }
+    let text = format!("Added {directory} as a working directory for this session.");
+    notices::emit_system_notice(app, SystemSeverity::Info, &text);
+}
+
 fn release_pending_reload(app: &mut App) {
     if matches!(app.turn.pending_command_ack, Some(PendingCommandAck::SkillsAndStylesReload)) {
         session::clear_pending_command(app);
     }
 }
 
+#[allow(clippy::too_many_lines)] // one arm per host event; each delegates to its own handler
 pub(super) fn handle(app: &mut App, event: ClientEvent) {
     match event {
         ClientEvent::FooterSaved { request_id, revision, error } => {
@@ -137,6 +153,9 @@ pub(super) fn handle(app: &mut App, event: ClientEvent) {
         }
         ClientEvent::RuntimeReloadFailed { request_id, message, .. } => {
             crate::app::plugins::fail_reload(app, request_id.as_deref(), &message);
+        }
+        ClientEvent::DirectoryAdded { session_id, directory } => {
+            apply_directory_added(app, &session_id, &directory);
         }
         ClientEvent::SkillsAndStylesReloaded { session_id: _, skills, output_styles } => {
             apply_skills_and_styles_reloaded(app, &skills, &output_styles);
