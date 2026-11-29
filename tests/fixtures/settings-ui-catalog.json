@@ -965,6 +965,91 @@
       "allows_custom": false,
       "reset": "Reset clears this scope's value and uses the other scopes or Default.",
       "application": "next_session"
+    },
+    {
+      "id": "permissions.denyInsteadOfPrompting",
+      "label": "Deny instead of prompting",
+      "description": "Never wait for a permission prompt: a call that would prompt is denied at once and the turn carries on. Allow rules, the permission mode and hooks still decide first; this only denies. Claude's questions and plan mode are not offered, and MCP input requests are cancelled. Default: Off. Project and Local settings are ignored. Saved for the next session.",
+      "key_path": [
+        "permissions",
+        "denyInsteadOfPrompting"
+      ],
+      "kind": "boolean",
+      "category": "permissions",
+      "options": [
+        true,
+        false
+      ],
+      "writable_scopes": [
+        "user"
+      ],
+      "allows_custom": false,
+      "reset": "Reset clears this scope's value and uses the other scopes or Default.",
+      "application": "next_session"
+    },
+    {
+      "id": "bashEditDiffEnabled",
+      "label": "Bash edit diff",
+      "description": "Let the Bash tool report a diff of the files a command changed; PostToolUse hooks receive the changed-file list. Default: Off, except in auto and bypassPermissions modes. Project and Local can turn it Off, but only User can turn it On in other modes. Saved for the next session.",
+      "key_path": [
+        "bashEditDiffEnabled"
+      ],
+      "kind": "boolean",
+      "category": "general",
+      "options": [
+        true,
+        false
+      ],
+      "writable_scopes": [
+        "user",
+        "project",
+        "local"
+      ],
+      "allows_custom": false,
+      "reset": "Reset clears this scope's value and uses the other scopes or Default.",
+      "application": "next_session"
+    },
+    {
+      "id": "syncClaudeAiSkills",
+      "label": "Sync claude.ai skills",
+      "description": "Make the skills enabled on claude.ai available in sessions. Default: On; only Off has an effect, because the account enables syncing server-side. At User, Off stops downloads and moves synced skills to ~/.claude/skills/.trash; at Local it applies to this workspace only and moves nothing. Project settings are not read. Needs a Claude account sign-in. Saved for the next session.",
+      "key_path": [
+        "syncClaudeAiSkills"
+      ],
+      "kind": "boolean",
+      "category": "general",
+      "options": [
+        true,
+        false
+      ],
+      "writable_scopes": [
+        "user",
+        "local"
+      ],
+      "allows_custom": false,
+      "reset": "Reset clears this scope's value and uses the other scopes or Default.",
+      "application": "next_session"
+    },
+    {
+      "id": "syncClaudeAiPlugins",
+      "label": "Sync claude.ai plugins",
+      "description": "Load the plugins enabled on claude.ai in sessions. Default: On; only Off has an effect, because the account enables syncing server-side. At User, Off stops downloads and moves synced plugins to ~/.claude/plugins/.trash; at Local it applies to this workspace only and moves nothing. Project settings are not read. Needs a Claude account sign-in. Saved for the next session.",
+      "key_path": [
+        "syncClaudeAiPlugins"
+      ],
+      "kind": "boolean",
+      "category": "general",
+      "options": [
+        true,
+        false
+      ],
+      "writable_scopes": [
+        "user",
+        "local"
+      ],
+      "allows_custom": false,
+      "reset": "Reset clears this scope's value and uses the other scopes or Default.",
+      "application": "next_session"
     }
   ]
 }
