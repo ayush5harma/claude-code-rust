@@ -3040,7 +3040,14 @@ fn split_pane_resizes_keep_the_followed_tail_and_the_reading_row_on_every_shown_
         let screens = resize_shown(&mut test, size, tail);
         assert_every_screen(&screens, size, &|screen| screen.iter().any(|row| row.contains(tail)));
         if size == (SHORT_ROWS, COLS) {
-            let last = screens.last().cloned().expect("a shown screen");
+            // Compared without trailing blanks: Windows ConPTY reports an erased row
+            // as spaces where Unix PTYs report it empty, on an identical screen.
+            let last: Vec<String> = screens
+                .last()
+                .expect("a shown screen")
+                .iter()
+                .map(|row| row.trim_end().to_owned())
+                .collect();
             match &at_original_size {
                 Some(first) => assert_eq!(&last, first, "a round trip restores the screen"),
                 None => at_original_size = Some(last),
