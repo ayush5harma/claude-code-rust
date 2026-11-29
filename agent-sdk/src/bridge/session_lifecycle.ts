@@ -1116,7 +1116,7 @@ export function buildQueryOptions(params: QueryOptionsBuilderParams) {
     includeHookEvents: true,
     // Proposal tools require native review and lifecycle surfaces that the
     // public headless SDK does not currently expose to this host.
-    disallowedTools: ["ProposeSkills", "ProposeGoal"],
+    disallowedTools: ["ProposeSkills", "SetGoal"],
     executable: "bun" as const,
     ...(params.resume ? {} : { sessionId: params.provisionalSessionId }),
     settings,

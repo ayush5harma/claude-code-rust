@@ -1664,6 +1664,26 @@ test("permission-mode capability refusals remove only their own choice while tra
     }
   }
 });
+test("a mode command publishes the mode the SDK reports in effect, and the requested one when it reports none", async () => {
+  for (const row of [
+    { requested: "plan", answered: { mode: "default" }, published: "default" },
+    { requested: "plan", answered: undefined, published: "plan" },
+  ] as const) {
+    const session = modeFixture(true, true);
+    session.query = {
+      setPermissionMode: async () => row.answered,
+    } as unknown as import("@anthropic-ai/claude-agent-sdk").Query;
+    try {
+      captureBridgeEvents(() => observeMode(session, "acceptEdits"));
+      const events = await sendMode(session, row.requested, "applied-mode");
+      assert.equal(publishedModes(events).at(-1)?.mode.current_mode_id, row.published);
+      assert.equal(session.mode, row.published);
+    } finally {
+      session.input.close();
+      if (sessions.get(session.sessionId) === session) sessions.delete(session.sessionId);
+    }
+  }
+});
 test("pending mode completions acknowledge newer observations and cannot publish for a closed or replaced owner", async () => {
   for (const [observed, rejected] of [
     [false, false],
@@ -15912,7 +15932,7 @@ test("query options forward explicit checkpoint overrides and saved defaults whi
       assert.equal(options.includeHookEvents, true);
       assert.equal(options.promptSuggestions, true);
       assert.equal(options.agentProgressSummaries, true);
-      for (const tool of ["ProposeSkills", "ProposeGoal"])
+      for (const tool of ["ProposeSkills", "SetGoal"])
         assert.ok(options.disallowedTools?.includes(tool));
       const settings = options.settings as Record<string, unknown>;
       assert.equal(settings.feedbackDrafts, "off");

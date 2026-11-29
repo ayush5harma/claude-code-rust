@@ -283,9 +283,11 @@ async function setMode(
     refreshSupportedModesForSession(session);
     if (!availableModesForSession(session).some(entry => entry.id === mode)) throw new Error("Choose an available permission mode.");
     const current = beginSessionModeRead(session);
-    await session.query.setPermissionMode(mode);
+    // The SDK answers with the mode now in effect, which can differ from the one
+    // asked for; record that one. No payload means the request is the best guess.
+    const applied = await session.query.setPermissionMode(mode);
     if (session.closing || session.sessionId !== command.session_id) return;
-    if (current()) observeSessionMode(session, mode);
+    if (current()) observeSessionMode(session, applied?.mode ?? mode);
     refreshSupportedModesForSession(session);
     emitSessionUpdate(session.sessionId, {
       type: "mode_state_update",
