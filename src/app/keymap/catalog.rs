@@ -114,6 +114,13 @@ const ACTION_CATALOG: &[KeyActionDescriptor] = &[
         default_contexts: &[KeyContext::ChatInput],
     },
     KeyActionDescriptor {
+        action: KeyAction::App(AppAction::BackgroundTasksOrMoveLeft),
+        id: "app.background_tasks_or_move_left",
+        label: "Run in background / move left",
+        description: "Move the running foreground Bash command or subagent to the background, or move the cursor one character left when nothing runs in the foreground; in the agents list, only the selected agent.",
+        default_contexts: &[KeyContext::ChatInput],
+    },
+    KeyActionDescriptor {
         action: KeyAction::App(AppAction::SubmitInput),
         id: "app.submit_input",
         label: "Send message",

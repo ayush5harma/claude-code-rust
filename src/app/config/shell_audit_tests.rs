@@ -146,7 +146,9 @@ async fn reopening_config_refreshes_values_and_discards_stale_feedback_and_brows
                 open_settings(&mut h).await;
                 // Preserve the earlier Footer selection/filter/scroll regression through actual keys.
                 press(&mut h.app, KeyCode::End);
-                assert!(row(&screen(&mut h.app, 100, 18), "Show tips").contains('›'));
+                // End selects the last General row; keep this label equal to the last
+                // row of the General pane in the catalog fixture.
+                assert!(row(&screen(&mut h.app, 100, 18), "Sync claude.ai skills").contains('›'));
                 press(&mut h.app, KeyCode::Char('/'));
                 paste(&mut h.app, "Footer");
                 press(&mut h.app, KeyCode::Down);

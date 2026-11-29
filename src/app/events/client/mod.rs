@@ -14,6 +14,7 @@ enum ClientEventFamily {
     Mcp,
     Session,
     Subagents,
+    BackgroundTasks,
     Host,
 }
 
@@ -28,6 +29,18 @@ pub fn handle_client_event(app: &mut App, event: ClientEvent) {
         ClientEventFamily::Mcp => mcp::handle(app, event),
         ClientEventFamily::Session => session::handle(app, event),
         ClientEventFamily::Subagents => crate::app::agents::apply_client_event(app, event),
+        ClientEventFamily::BackgroundTasks => {
+            if let ClientEvent::BackgroundTasksResult { tool_use_id, backgrounded, error, .. } =
+                event
+            {
+                crate::app::background_tasks::apply_result(
+                    app,
+                    tool_use_id.as_deref(),
+                    backgrounded,
+                    error,
+                );
+            }
+        }
         ClientEventFamily::Host => host::handle(app, event),
     }
     crate::app::search::refresh(app);
@@ -106,6 +119,7 @@ fn client_event_family(event: &ClientEvent) -> ClientEventFamily {
         ClientEvent::SubagentsListed { .. }
         | ClientEvent::SubagentMessagesReceived { .. }
         | ClientEvent::SubagentStopResult { .. } => ClientEventFamily::Subagents,
+        ClientEvent::BackgroundTasksResult { .. } => ClientEventFamily::BackgroundTasks,
         ClientEvent::FooterSaved { .. }
         | ClientEvent::UpdateCheckCompleted { .. }
         | ClientEvent::TerminalReleasedToChild { .. }

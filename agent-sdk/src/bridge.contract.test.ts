@@ -1592,6 +1592,12 @@ function ultracodeFixtureBridge(env: NodeJS.ProcessEnv = {}): {
           record({ type: "stopTask", sessionId: options.sessionId ?? options.resume, taskId });
           if (taskId === "agent-closing") throw new Error("Query closed before response received");
         },
+        async backgroundTasks(toolUseId) {
+          record({ type: "backgroundTasks", sessionId: options.sessionId ?? options.resume, toolUseId: toolUseId ?? null });
+          // The SDK's own wording when CLAUDE_CODE_DISABLE_BACKGROUND_TASKS is set (seen live on 0.3.332).
+          if (process.env.BACKGROUND_TASKS_DISABLED === "1") throw new Error("Background tasks are disabled in this session.");
+          return toolUseId !== "toolu-not-foreground";
+        },
         async supportedCommands() { return bootstrapCommands; },
         async setModel(value) { model = process.env.MODEL_STEP_DOWN_FIXTURE === "1" && value === "opus" ? "sonnet" : value;record({ type: "model", sessionId: options.sessionId ?? options.resume, requested: value, observed: model }); },
         async setPermissionMode(value) { record({ type: "mode", sessionId: options.sessionId ?? options.resume, value });if (sessionFixture && value === "auto") throw new Error("Cannot set permission mode to auto: account restriction"); },
@@ -4163,6 +4169,78 @@ test("subagent wire commands target exact transcripts and settle stops only from
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+for (const disabled of [false, true]) {
+  test(`background_tasks reports the SDK's answer for one task or all${disabled ? " and its refusal when disabled" : ""}`, async () => {
+    const directory = mkdtempSync(join(tmpdir(), "claude-rs-background-"));
+    const journal = join(directory, "sdk.jsonl");
+    const { bridge, cleanup } = ultracodeFixtureBridge({
+      STARTUP_JOURNAL: journal,
+      ...(disabled ? { BACKGROUND_TASKS_DISABLED: "1" } : {}),
+    });
+    const sdkCalls = () =>
+      launchJournal(journal).filter((call) => call.type === "backgroundTasks");
+    try {
+      bridge.writeCommand({
+        command: "create_session",
+        request_id: "background-session",
+        cwd: bridge.cwd,
+        launch_settings: {},
+      });
+      const connected = await nextMatching(
+        bridge,
+        (event) => event.event === "connected" && event.request_id === "background-session",
+      );
+      const sessionId = String(connected.session_id);
+      const result = async (command: BridgeEnvelope) => {
+        const requestId = crypto.randomUUID();
+        bridge.writeCommand({ command: "background_tasks", ...command, request_id: requestId });
+        return nextMatching(
+          bridge,
+          (event) => event.event === "background_tasks_result" && event.request_id === requestId,
+        );
+      };
+
+      const one = await result({ session_id: sessionId, tool_use_id: "toolu-shell" });
+      const all = await result({ session_id: sessionId });
+      const none = await result({ session_id: sessionId, tool_use_id: "toolu-not-foreground" });
+      const unknown = await result({ session_id: "no-such-session" });
+
+      // The target reaches the SDK as given, and "all" passes no id at all.
+      assert.deepEqual(
+        sdkCalls().map((call) => [call.sessionId, call.toolUseId]),
+        [
+          [sessionId, "toolu-shell"],
+          [sessionId, null],
+          [sessionId, "toolu-not-foreground"],
+        ],
+        "an unknown session never reaches the SDK",
+      );
+      const answer = (event: BridgeEnvelope) => [
+        event.session_id,
+        event.tool_use_id,
+        event.backgrounded,
+        event.error,
+      ];
+      if (disabled) {
+        const refusal = "Background tasks are disabled in this session.";
+        assert.deepEqual(answer(one), [sessionId, "toolu-shell", false, refusal]);
+        assert.deepEqual(answer(all), [sessionId, undefined, false, refusal]);
+        assert.deepEqual(answer(none), [sessionId, "toolu-not-foreground", false, refusal]);
+      } else {
+        assert.deepEqual(answer(one), [sessionId, "toolu-shell", true, undefined]);
+        assert.deepEqual(answer(all), [sessionId, undefined, true, undefined]);
+        // false is an answer, not an error: the task left the foreground first.
+        assert.deepEqual(answer(none), [sessionId, "toolu-not-foreground", false, undefined]);
+      }
+      assert.equal(unknown.backgrounded, false);
+      assert.match(String(unknown.error), /No active session/);
+    } finally {
+      await cleanup();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+}
 
 async function verifyOwnedCompletion(trigger: "shutdown" | "EOF"): Promise<void> {
   const { bridge, cleanup } = ultracodeFixtureBridge({ OWNED_CLOSE_GATE: "1" });

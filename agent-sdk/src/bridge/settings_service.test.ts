@@ -1460,3 +1460,50 @@ test("outside-write settings retain source values and the SDK saved cascade rath
   const reset = await mutateSetting(cwd, mutation(snapshot, id, "local"));
   assert.equal(reset.snapshot?.values.find(value => value.id === id)?.value, true);
 });
+
+// The SDK honors each of these keys from only some scopes, so the writable scopes are part
+// of the contract: a scope the SDK ignores must refuse the save instead of writing a value
+// that silently does nothing.
+const SDK_BOOLEAN_ROWS: Array<{ id: string; path: string[]; category: string; scopes: SettingsScope[] }> = [
+  { id: "permissions.denyInsteadOfPrompting", path: ["permissions", "denyInsteadOfPrompting"], category: "permissions", scopes: ["user"] },
+  { id: "bashEditDiffEnabled", path: ["bashEditDiffEnabled"], category: "general", scopes: ["user", "project", "local"] },
+  { id: "syncClaudeAiSkills", path: ["syncClaudeAiSkills"], category: "general", scopes: ["user", "local"] },
+  { id: "syncClaudeAiPlugins", path: ["syncClaudeAiPlugins"], category: "general", scopes: ["user", "local"] },
+];
+
+for (const row of SDK_BOOLEAN_ROWS) {
+  test(`${row.id} saves a boolean in exactly its honored scopes and resets only that field`, async () => {
+    const descriptor = (await inspectSettings(cwd)).catalog.find(entry => entry.id === row.id);
+    assert.equal(descriptor?.kind, "boolean");
+    assert.deepEqual(descriptor?.key_path, row.path);
+    assert.equal(descriptor?.category, row.category);
+    assert.deepEqual(descriptor?.writable_scopes, row.scopes);
+    assert.equal(descriptor?.application, "next_session");
+
+    const nest = (value: Json): Record<string, Json> =>
+      row.path.reduceRight<Json>((child, key) => ({ [key]: child }), value) as Record<string, Json>;
+    for (const scope of row.scopes) {
+      await write(scope, { future: "keep" });
+      const refused = await mutateSetting(cwd, mutation(await inspectSettings(cwd), row.id, scope, "false"));
+      assert.equal(refused.persistence, "failure", `${scope} accepted a string`);
+
+      const saved = await mutateSetting(cwd, mutation(await inspectSettings(cwd), row.id, scope, false));
+      assert.equal(saved.persistence, "saved", saved.error ?? scope);
+      assert.deepEqual(await document(nativePath(scope)), { future: "keep", ...nest(false) });
+      const source = saved.snapshot?.sources.find(entry => entry.scope === scope);
+      assert.equal(source?.values.find(value => value.id === row.id)?.value, false);
+
+      const reset = await mutateSetting(cwd, mutation(await inspectSettings(cwd), row.id, scope));
+      assert.equal(reset.persistence, "saved");
+      assert.deepEqual(await document(nativePath(scope)), { future: "keep" });
+    }
+    for (const scope of (["user", "project", "local"] as const).filter(entry => !row.scopes.includes(entry))) {
+      await write(scope, { future: "keep" });
+      const before = await fs.readFile(nativePath(scope), "utf8");
+      const result = await mutateSetting(cwd, mutation(await inspectSettings(cwd), row.id, scope, false));
+      assert.equal(result.persistence, "failure", `${scope} must not accept ${row.id}`);
+      assert.match(result.error ?? "", /cannot be edited at this scope/);
+      assert.equal(await fs.readFile(nativePath(scope), "utf8"), before);
+    }
+  });
+}

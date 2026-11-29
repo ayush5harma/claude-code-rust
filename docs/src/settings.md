@@ -49,6 +49,9 @@ Every row has a description in the app. This section covers behavior that needs 
 | Language | `language` | Text | Preferred response language. Does not translate the app. |
 | Question timeout | `askUserQuestionTimeout` | Never / 60 seconds / 5 minutes / 10 minutes | User only. See below. |
 | Dialog expiry | `dialogExpiry` | 60 seconds / 5 minutes / 10 minutes / Never | User only. See below. |
+| Bash edit diff | `bashEditDiffEnabled` | On / Off | Lets the Bash tool report a diff of the files a command changed; PostToolUse hooks receive the changed-file list. Default: Off, except in auto and bypassPermissions modes. Project and Local can turn it Off, but only User can turn it On in other modes. Saved for the next session. |
+| Sync claude.ai skills | `syncClaudeAiSkills` | On / Off | User and Local only; Project is not read. Only Off has an effect, because the account enables syncing server-side. At User, Off stops downloads and moves synced skills to `~/.claude/skills/.trash`; at Local it applies to this workspace only and moves nothing. Needs a Claude account sign-in. Saved for the next session. |
+| Sync claude.ai plugins | `syncClaudeAiPlugins` | On / Off | Same scopes and Off-only behavior as skills, for plugins; User moves synced plugins to `~/.claude/plugins/.trash`. Saved for the next session. |
 | Respect .gitignore | `respectGitignore` | On / Off | Hides ignored files from the file picker. Applies immediately. |
 | Reduce motion | `prefersReducedMotion` | On / Off | Shows a static `◆` in place of animated spinners and keeps the welcome crab still. Applies immediately. |
 
@@ -83,6 +86,7 @@ Idle compaction follows the SDK's settings cascade. Reset removes the preference
 | Disable bypass | `permissions.disableBypassPermissionsMode` | Removes the bypass permission mode. Reset removes this scope's restriction. |
 | Block outside reads | `permissions.blockReadsOutsideWorkingDirectories` | Blocks Read, Grep, Glob and LSP outside working directories. Shell commands naming outside paths require confirmation; an active sandbox denies outside reads. On in any scope wins. |
 | Block outside writes | `permissions.blockWritesOutsideWorkingDirectories` | Blocks Write, Edit and NotebookEdit outside working directories and writes to Claude settings files. On in any scope wins. Session-owned files are exempt. Shell commands, MCP tools and hooks are unaffected. Worktree entry and exit tools are unavailable while enabled. |
+| Deny instead of prompting | `permissions.denyInsteadOfPrompting` | User only; Project and Local are ignored by the SDK. A call that would prompt is denied at once and the turn carries on. Allow rules, the permission mode, auto mode and PermissionRequest hooks decide first, so this only denies. Claude's questions and plan mode are not offered, and MCP input requests are cancelled. Saved for the next session. |
 | Allow rules, Ask rules, Deny rules | `permissions.allow`, `permissions.ask`, `permissions.deny` | See [Editing permission rules](configure.md#editing-permission-rules). |
 | Additional directories | `permissions.additionalDirectories` | One directory per entry. |
 

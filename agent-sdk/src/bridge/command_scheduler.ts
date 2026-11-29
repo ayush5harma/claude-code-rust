@@ -36,6 +36,9 @@ const UNBLOCKING_COMMANDS = new Set<BridgeCommand["command"]>([
   // stopTask can stay pending until its query ends; later session commands
   // must not wait behind it.
   "stop_subagent",
+  // Pressed while a tool call blocks the turn; it must not wait behind a slow
+  // session request such as a context-usage refresh.
+  "background_tasks",
   "permission_response",
   "question_response",
   "user_dialog_response",

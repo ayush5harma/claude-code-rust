@@ -4,6 +4,7 @@ pub(crate) mod activity;
 mod add_dir;
 pub(crate) mod agents;
 pub(crate) mod auth;
+mod background_tasks;
 mod btw;
 mod cache_policy;
 pub(crate) mod claude_cli;

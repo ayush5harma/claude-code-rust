@@ -398,6 +398,21 @@ pub(super) async fn handle_bridge_event(
                 })
                 .await;
         }
+        crate::agent::wire::BridgeEvent::BackgroundTasksResult {
+            session_id,
+            tool_use_id,
+            backgrounded,
+            error,
+        } => {
+            let _ = event_tx
+                .send(ClientEvent::BackgroundTasksResult {
+                    session_id,
+                    tool_use_id,
+                    backgrounded,
+                    error,
+                })
+                .await;
+        }
         crate::agent::wire::BridgeEvent::SessionHistoryExport {
             session_id,
             updates,

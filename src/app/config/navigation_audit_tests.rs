@@ -327,6 +327,39 @@ async fn idle_compaction_saves_and_resets_only_the_project_preference_without_li
     }
 }
 
+// The SDK honors each of these keys from only some scopes. The saved scope must be the
+// one the user chose, and a scope the SDK ignores must never reach the bridge.
+#[tokio::test(flavor = "current_thread")]
+async fn sdk_boolean_rows_save_in_their_honored_scopes_and_refuse_the_others() {
+    use SettingsScope::{Local, Project, User};
+    let rows: [(&str, &str, &[SettingsScope]); 4] = [
+        ("permissions.denyInsteadOfPrompting", "Deny instead of prompting", &[User]),
+        ("bashEditDiffEnabled", "Bash edit diff", &[User, Project, Local]),
+        ("syncClaudeAiSkills", "Sync claude.ai skills", &[User, Local]),
+        ("syncClaudeAiPlugins", "Sync claude.ai plugins", &[User, Local]),
+    ];
+    for (id, label, honored) in rows {
+        for scope in [User, Project, Local] {
+            let mut h = fixture();
+            select(&mut h.app, id, scope);
+            let rows = screen(&mut h.app, 100, 32);
+            assert!(row(&rows, label).contains("Default"), "{}", rows.join("\n"));
+            press(&mut h.app, KeyCode::Right);
+            if honored.contains(&scope) {
+                let revision = match scope {
+                    User => "user-r1",
+                    Project => "project-r1",
+                    Local => "local-r1",
+                };
+                mutation(&mut h, id, scope, revision, SettingsOperation::Set, Some(json!(true)))
+                    .await;
+            } else {
+                assert!(h.commands.try_recv().is_err(), "{id} must not save at {scope:?}");
+            }
+        }
+    }
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn rule_item_input_edit_cancel_and_remove_save_only_the_selected_collection() {
     let mut h = fixture();

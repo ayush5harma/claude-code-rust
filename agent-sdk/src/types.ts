@@ -981,6 +981,12 @@ export type BridgeCommand =
       session_id: string;
     }
   | {
+      command: "background_tasks";
+      session_id: string;
+      /** The tool_use block whose task to move; absent moves every foreground task. */
+      tool_use_id?: string;
+    }
+  | {
       command: "set_model";
       session_id: string;
       model: string;
@@ -1399,6 +1405,15 @@ export type BridgeEvent =
       session_id: string;
       task_id: string;
       run_id?: string;
+      error?: string;
+    }
+  | {
+      event: "background_tasks_result";
+      session_id: string;
+      tool_use_id?: string;
+      /** The SDK's answer: false only when the named task was not in the foreground. */
+      backgrounded: boolean;
+      /** Why nothing was moved, for example background tasks disabled for the session. */
       error?: string;
     }
   | {

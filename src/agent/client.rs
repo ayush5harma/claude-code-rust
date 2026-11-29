@@ -840,6 +840,19 @@ impl AgentConnection {
         })
     }
 
+    /// Asks the SDK to move the task `tool_use_id` started, or every foreground
+    /// task, to the background. Answered by `background_tasks_result`.
+    pub fn background_tasks(
+        &self,
+        session_id: String,
+        tool_use_id: Option<String>,
+    ) -> anyhow::Result<()> {
+        self.send(CommandEnvelope {
+            request_id: None,
+            command: BridgeCommand::BackgroundTasks { session_id, tool_use_id },
+        })
+    }
+
     pub fn get_rewind_targets(&self, session_id: String) -> anyhow::Result<()> {
         self.send(CommandEnvelope {
             request_id: None,

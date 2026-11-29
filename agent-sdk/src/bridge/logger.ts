@@ -138,6 +138,7 @@ function commandSessionId(command: BridgeCommand): string | undefined {
     case "prompt":
     case "side_question":
     case "cancel_turn":
+    case "background_tasks":
     case "set_model":
     case "set_mode":
     case "set_effort":
@@ -197,6 +198,7 @@ function commandToolCallId(command: BridgeCommand): string | undefined {
     case "prompt":
     case "side_question":
     case "cancel_turn":
+    case "background_tasks":
     case "set_model":
     case "set_mode":
     case "set_effort":
@@ -283,6 +285,7 @@ function eventToolCallId(event: BridgeEvent): string | undefined {
     case "subagents_listed":
     case "subagent_messages":
     case "subagent_stop_result":
+    case "background_tasks_result":
     case "rewind_targets":
     case "session_history_export":
     case "rewind_result":
@@ -350,6 +353,7 @@ function protocolEventLevel(event: BridgeEvent): LogLevel {
     case "subagents_listed":
     case "subagent_messages":
     case "subagent_stop_result":
+    case "background_tasks_result":
     case "rewind_targets":
     case "session_history_export":
     case "rewind_result":

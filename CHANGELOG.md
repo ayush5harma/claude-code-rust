@@ -4,12 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Features
+
+- `Ctrl+B` moves a running foreground Bash command or subagent to the background, as in Claude Code. The turn continues with the tool's "running in the background" result, and the task row follows the SDK's own task updates. With nothing running in the foreground, `Ctrl+B` keeps its readline meaning and moves the cursor left. In the `Ctrl+T` list and the agents view it moves only the selected agent. The action is `app.background_tasks_or_move_left`. When the SDK refuses (background tasks disabled for the session) or the named task already left the foreground, a notice says so.
+
 ### Dependencies
 
 - Agent SDK 0.3.332 (Claude Code 2.1.332). The bridge asks the SDK for the permission mode now in effect after `/mode` and publishes that one, `SetGoal` replaces the renamed `ProposeGoal` in the host's disallowed tools, and the settings editor lists the new `PreSkillShellCommand` hook event.
 
 ### Features
 
+- Settings rows for four SDK 0.3.332 keys: Deny instead of prompting (`permissions.denyInsteadOfPrompting`, User only), Bash edit diff (`bashEditDiffEnabled`), Sync claude.ai skills (`syncClaudeAiSkills`) and Sync claude.ai plugins (`syncClaudeAiPlugins`, both User and Local only). Each is saved only in the scopes the SDK reads, so a scope that would silently ignore the value refuses the save. `maxProseWidth` is not offered: claude-rs lays out prose itself and has no prose-only width.
 - `/add-dir <path>` adds a working directory to the running session, which until now was possible only with `--add-dir` at launch. The path may be relative or start with `~`, is resolved to its real location, and is confirmed only once the SDK has accepted it. It lasts for the session and is not saved. (#47)
 
 ### Fixes
