@@ -120,6 +120,9 @@ impl<I: ModeIo> TerminalModes<I> {
                 TerminalModeAction::EnableLineWrap => {
                     self.io.command(crossterm::terminal::EnableLineWrap)
                 }
+                TerminalModeAction::EndSynchronizedUpdate => {
+                    self.io.command(crossterm::terminal::EndSynchronizedUpdate)
+                }
                 #[cfg(any(target_os = "macos", target_os = "linux"))]
                 TerminalModeAction::PushKeyboardEnhancement => {
                     self.keyboard_enhancement_active.store(true, Ordering::SeqCst);
@@ -173,6 +176,7 @@ pub(super) enum TerminalModeAction {
     RestoreDefaultCursorShape,
     DisableLineWrap,
     EnableLineWrap,
+    EndSynchronizedUpdate,
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     PushKeyboardEnhancement,
     #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -204,6 +208,8 @@ const EXIT_FULLSCREEN_ACTIONS: &[TerminalModeAction] = &[
 ];
 
 const SHUTDOWN_RESTORE_ACTIONS: &[TerminalModeAction] = &[
+    // A purge replay can hold an update open across draws (`chat_terminal`).
+    TerminalModeAction::EndSynchronizedUpdate,
     TerminalModeAction::RestoreDefaultCursorShape,
     TerminalModeAction::ShowCursor,
     TerminalModeAction::EnableLineWrap,
@@ -214,6 +220,8 @@ const SHUTDOWN_RESTORE_ACTIONS: &[TerminalModeAction] = &[
 ];
 
 const RELEASE_TO_CHILD_ACTIONS: &[TerminalModeAction] = &[
+    // A purge replay can hold an update open across draws (`chat_terminal`).
+    TerminalModeAction::EndSynchronizedUpdate,
     TerminalModeAction::RestoreDefaultCursorShape,
     TerminalModeAction::ShowCursor,
     TerminalModeAction::EnableLineWrap,
@@ -300,6 +308,22 @@ mod tests {
             error.to_string(),
             "terminal action EnableRawMode failed: Device not configured"
         );
+    }
+
+    #[test]
+    fn shutdown_and_release_to_child_leave_no_synchronized_update_open() {
+        for actions in [shutdown_restore_actions(), release_to_child_actions()] {
+            let io = FailingIo::new("no failure");
+            let modes = TerminalModes::new(io.clone());
+            // A purge replay holds an update open across draws when the owner changes.
+            modes.io.command(crossterm::terminal::BeginSynchronizedUpdate).expect("begin");
+
+            modes.apply(actions).expect("mode actions");
+
+            let attempted = io.attempted.lock().expect("attempt log");
+            let last = attempted.iter().rev().find(|op| op.starts_with("\x1b[?2026"));
+            assert_eq!(last.map(String::as_str), Some("\x1b[?2026l"), "{actions:?}");
+        }
     }
 
     #[test]

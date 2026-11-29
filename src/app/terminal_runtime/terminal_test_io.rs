@@ -18,6 +18,7 @@ pub(crate) enum Operation {
     Clear(ClearType),
     Up(Range<u16>, u16),
     Down(Range<u16>, u16),
+    SynchronizedUpdate(bool),
 }
 
 struct State {
@@ -218,7 +219,14 @@ impl TerminalIo for TestIo {
         self.0.borrow_mut().screen = TestBackend::new(size.width, size.height);
         Ok(())
     }
+    fn set_synchronized_update(&self, active: bool) -> anyhow::Result<()> {
+        self.0.borrow_mut().operations.push(Operation::SynchronizedUpdate(active));
+        Ok(())
+    }
     fn synchronized<T>(&self, draw: impl FnOnce() -> anyhow::Result<T>) -> anyhow::Result<T> {
-        draw()
+        self.set_synchronized_update(true)?;
+        let drawn = draw();
+        self.set_synchronized_update(false)?;
+        drawn
     }
 }

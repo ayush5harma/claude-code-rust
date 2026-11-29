@@ -76,7 +76,8 @@ impl ObservedIo {
             "\x1b[?1049l" => state.alternate = false,
             "\x1b[>1u" => state.keyboard_depth += 1,
             "\x1b[<1u" => state.keyboard_depth -= 1,
-            "size" | "cursor" | "backend" => {}
+            // `\x1b[?2026l` ends a replay's held synchronized update; nothing persists after it.
+            "size" | "cursor" | "backend" | "\x1b[?2026l" => {}
             other => panic!("unexpected terminal protocol: {other:?}"),
         }
         Ok(())
