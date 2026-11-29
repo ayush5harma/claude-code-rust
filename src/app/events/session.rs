@@ -326,6 +326,12 @@ fn startup_failure_message(reason: &str) -> &'static str {
         "managed_settings_not_delivered" => {
             "Required managed settings were not delivered during initialization. Check the host or wrapper script and the SDK guidance in diagnostic logs before starting again."
         }
+        "initialize_fields_not_delivered" => {
+            "Required launch settings were not delivered during initialization. Check the host or wrapper script and the SDK guidance in diagnostic logs before starting again."
+        }
+        "sideload_flags_disabled" => {
+            "Organization policy disables plugins, agents and MCP servers supplied at launch. Start without them or contact your administrator."
+        }
         _ => "Claude Code startup failed. Review diagnostic logs for details.",
     }
 }
@@ -773,6 +779,8 @@ mod tests {
             ("initialize_not_first", "initialization"),
             ("config_file_invalid", "JSON"),
             ("managed_settings_not_delivered", "Check the host or wrapper script"),
+            ("initialize_fields_not_delivered", "Required launch settings were not delivered"),
+            ("sideload_flags_disabled", "Start without them or contact your administrator"),
             ("future_reason", "Claude Code startup failed"),
         ] {
             let mut app = App::test_default();
