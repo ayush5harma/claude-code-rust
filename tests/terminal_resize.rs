@@ -2994,7 +2994,8 @@ fn reading_output_stays_anchored_through_streaming_resize_and_explicit_return_li
 /// transcript scrolling from its first rows to its last (110 screens for the render corpus at
 /// 40x120), and a reading view that left its place and came back. Following output must keep
 /// its tail in view and reading must keep its first row on every screen the terminal can show,
-/// and a round trip back to the original size must restore the original screen.
+/// and coming back to a size must restore the screen first replayed at it. (The screen before
+/// any resize is not comparable: startup leaves the viewport where the shell's cursor was.)
 #[test]
 fn split_pane_resizes_keep_the_followed_tail_and_the_reading_row_on_every_shown_screen() {
     const SPLIT_ROUND_TRIP: [(u16, u16); 4] =
@@ -3015,7 +3016,7 @@ fn split_pane_resizes_keep_the_followed_tail_and_the_reading_row_on_every_shown_
     let mut test = TerminalTest::start("render-corpus", 0);
     test.submit("continue", "continue");
     test.wait_turn_finished(tail);
-    let original = test.screen_rows();
+    let mut at_original_size = None;
     for size in SPLIT_ROUND_TRIP {
         let offset = test.raw_offset();
         let screens = wait_shown(&mut test, offset, size, tail);
@@ -3028,7 +3029,11 @@ fn split_pane_resizes_keep_the_followed_tail_and_the_reading_row_on_every_shown_
             );
         }
         if size == (SHORT_ROWS, COLS) {
-            assert_eq!(screens.last(), Some(&original), "a round trip restores the screen");
+            let last = screens.last().cloned().expect("a shown screen");
+            match &at_original_size {
+                Some(first) => assert_eq!(&last, first, "a round trip restores the screen"),
+                None => at_original_size = Some(last),
+            }
         }
     }
     test.shutdown();
