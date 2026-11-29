@@ -711,6 +711,7 @@ mod completion_audit;
 
 mod submission_audit;
 
+mod add_dir_audit;
 mod control_audit;
 mod docs_audit;
 mod export_audit;

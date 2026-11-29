@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 pub(crate) mod activity;
+mod add_dir;
 pub(crate) mod agents;
 pub(crate) mod auth;
 mod background_tasks;

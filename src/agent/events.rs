@@ -185,6 +185,8 @@ pub enum ClientEvent {
     },
     /// Session runtime plugin reload failed after dispatch.
     RuntimeReloadFailed { session_id: String, request_id: Option<String>, message: String },
+    /// The SDK accepted a working directory for the session (`/add-dir`).
+    DirectoryAdded { session_id: String, directory: String },
     /// How the skills and the output styles halves of a `/reload` each ended.
     SkillsAndStylesReloaded {
         session_id: String,
@@ -339,6 +341,7 @@ impl ClientEvent {
             | Self::RuntimeReloadCompleted { session_id, .. }
             | Self::RuntimeReloadHeld { session_id, .. }
             | Self::RuntimeReloadFailed { session_id, .. }
+            | Self::DirectoryAdded { session_id, .. }
             | Self::SkillsAndStylesReloaded { session_id, .. }
             | Self::SkillsAndStylesReloadExpired { session_id, .. }
             | Self::SettingsResultReceived { session_id, .. }

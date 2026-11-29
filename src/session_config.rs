@@ -75,7 +75,7 @@ impl SessionConfigArgs {
             additional_directories: self
                 .add_dirs
                 .iter()
-                .map(|dir| existing_directory(base, dir))
+                .map(|dir| existing_directory(base, dir, "--add-dir"))
                 .collect::<Result<_, _>>()?,
             settings: self
                 .settings
@@ -130,14 +130,17 @@ fn absolute(base: &Path, path: &Path, flag: &str) -> Result<PathBuf, String> {
         .map_err(|error| format!("{flag}: cannot resolve {}: {error}", path.display()))
 }
 
-fn existing_directory(base: &Path, dir: &Path) -> Result<String, String> {
-    let path = absolute(base, dir, "--add-dir")?;
+/// The one check for a directory the user asks to add, at launch (`--add-dir`) and while the
+/// session runs (`/add-dir`): absolute against `base`, an existing directory, valid UTF-8.
+/// `label` prefixes the error so each surface names its own input.
+pub(crate) fn existing_directory(base: &Path, dir: &Path, label: &str) -> Result<String, String> {
+    let path = absolute(base, dir, label)?;
     if !path.is_dir() {
-        return Err(format!("--add-dir: {} is not an existing directory", path.display()));
+        return Err(format!("{label}: {} is not an existing directory", path.display()));
     }
     path.into_os_string()
         .into_string()
-        .map_err(|path| format!("--add-dir: {} is not valid UTF-8", path.to_string_lossy()))
+        .map_err(|path| format!("{label}: {} is not valid UTF-8", path.to_string_lossy()))
 }
 
 fn read_text(path: &Path, flag: &str) -> Result<String, String> {

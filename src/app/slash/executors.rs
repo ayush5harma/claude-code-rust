@@ -85,6 +85,7 @@ pub(crate) fn try_handle_submission(app: &mut App, submission: &ResolvedSubmissi
         AppSlashCommand::Rewind => handle_rewind_submit(app, &args),
         AppSlashCommand::Reload => handle_reload_submit(app),
         AppSlashCommand::Export => handle_export_submit(app, text),
+        AppSlashCommand::AddDir => handle_add_dir_submit(app, text),
     }
 }
 
@@ -571,6 +572,44 @@ fn handle_reload_submit(app: &mut App) -> bool {
                 .await;
         }
     });
+    true
+}
+
+fn handle_add_dir_submit(app: &mut App, text: &str) -> bool {
+    // Everything after the command is one path, so spaces in it are kept.
+    let requested =
+        text.trim_start().strip_prefix("/add-dir").map(str::trim).unwrap_or_default().to_owned();
+
+    let Some((conn, sid)) = require_active_session(
+        app,
+        "Cannot add a directory: not connected yet.",
+        "Cannot add a directory: no active session.",
+    ) else {
+        return true;
+    };
+    let directory = match crate::app::add_dir::resolve_directory(
+        &requested,
+        std::path::Path::new(&app.cwd_raw),
+        dirs::home_dir().as_deref(),
+    ) {
+        Ok(directory) => directory,
+        Err(message) => {
+            push_system_message(app, message);
+            return true;
+        }
+    };
+
+    set_command_pending(
+        app,
+        Some("Adding directory..."),
+        Some(crate::app::PendingCommandAck::AddDirectory),
+    );
+    if let Err(error) = conn.add_directory(sid.to_string(), directory) {
+        crate::app::events::handle_local_slash_command_error(
+            app,
+            &format!("Failed to run /add-dir: {error}"),
+        );
+    }
     true
 }
 

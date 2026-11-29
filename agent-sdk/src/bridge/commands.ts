@@ -541,6 +541,12 @@ export function parseCommandEnvelope(line: string): {
           session_id: expectString(raw, "session_id", "set_agent"),
           agent: expectNonEmptyStringOrNull(raw, "agent", "set_agent"),
         };
+      case "add_directory":
+        return {
+          command: "add_directory",
+          session_id: expectString(raw, "session_id", "add_directory"),
+          directory: expectString(raw, "directory", "add_directory"),
+        };
       case "set_ultracode":
         return {
           command: "set_ultracode",

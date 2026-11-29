@@ -266,6 +266,9 @@ pub(super) async fn handle_bridge_event(
                 .send(ClientEvent::RuntimeReloadFailed { session_id, request_id, message })
                 .await;
         }
+        crate::agent::wire::BridgeEvent::DirectoryAdded { session_id, directory } => {
+            let _ = event_tx.send(ClientEvent::DirectoryAdded { session_id, directory }).await;
+        }
         crate::agent::wire::BridgeEvent::SkillsAndStylesReloaded {
             session_id,
             skills,

@@ -128,6 +128,7 @@ fn client_event_family(event: &ClientEvent) -> ClientEventFamily {
         | ClientEvent::PluginInventory { .. }
         | ClientEvent::RuntimeReloadHeld { .. }
         | ClientEvent::RuntimeReloadFailed { .. }
+        | ClientEvent::DirectoryAdded { .. }
         | ClientEvent::SkillsAndStylesReloaded { .. }
         | ClientEvent::SkillsAndStylesReloadExpired { .. }
         | ClientEvent::StructuredUsageReceived { .. }

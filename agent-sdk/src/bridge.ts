@@ -1011,6 +1011,7 @@ async function handleCommand(
     case "set_effort":
     case "set_thinking":
     case "set_agent":
+    case "add_directory":
     case "set_ultracode":
     case "refresh_ultracode":
     case "set_fast_mode":

@@ -181,6 +181,8 @@ export type PendingWorkerShutdown = {
 export type SessionState = {
   sdkCapabilities?: Set<string>;
   pluginInventory?: import("../types.js").SessionPlugin[];
+  /** Directories the SDK accepted through `/add-dir` this session, in order; sent whole on each apply. */
+  addedDirectories?: string[];
   /** Folders requested at process launch, not evidence of successful loading. */
   pluginLaunchPaths?: string[];
   mainAgentResponse?: MainAgentResponse;

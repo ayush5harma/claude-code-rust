@@ -1610,6 +1610,7 @@ function ultracodeFixtureBridge(env: NodeJS.ProcessEnv = {}): {
         },
         async applyFlagSettings(settings) {
           record({ type: "flags", settings });
+          if (settings.permissions?.additionalDirectories?.some((dir) => dir.includes("sdk-rejects"))) throw new Error("apply_flag_settings: permissions.additionalDirectories is invalid");
           if (settings.alwaysThinkingEnabled !== undefined) { if (settings.alwaysThinkingEnabled === null) effective = (await sdkResolveSettings({ cwd: options.cwd, settingSources: options.settingSources })).effective; else effective = { ...effective, alwaysThinkingEnabled: settings.alwaysThinkingEnabled }; }
           if (settings.fastMode !== undefined) fastMode = settings.fastMode;
           if (settings.agent !== undefined) { if (settings.agent === "reviewer") model = "sonnet"; }
@@ -3499,7 +3500,7 @@ test("acknowledged session controls publish native outcomes without rewriting sa
           phase,
           (event) =>
             event.session_id === sessionId &&
-            (type === "slash_error"
+            (type === "slash_error" || type === "directory_added"
               ? event.event === type && event.request_id === request
               : (event.update as BridgeEnvelope)?.type === type &&
                 (!option || (event.update as BridgeEnvelope).option_id === option)),
@@ -3642,6 +3643,56 @@ test("acknowledged session controls publish native outcomes without rewriting sa
         agent.calls.filter((call) => call.type === "flags").map((call) => call.settings),
         [{ agent: "reviewer" }],
       );
+      const addDirFlags = (result: { calls: BridgeEnvelope[] }) =>
+        result.calls.filter((call) => call.type === "flags").map((call) => call.settings);
+      const firstDir = join(cwd, "extra-one"),
+        secondDir = join(cwd, "extra-two");
+      const addedOne = await control(
+        "add-dir-one",
+        { command: "add_directory", directory: firstDir },
+        "directory_added",
+      );
+      assert.equal(addedOne.event.directory, firstDir);
+      assert.deepEqual(addDirFlags(addedOne), [
+        { permissions: { additionalDirectories: [firstDir] } },
+      ]);
+      // The SDK replaces the whole key on every apply, so a second directory must
+      // carry the first or the first would silently stop being accessible.
+      const addedTwo = await control(
+        "add-dir-two",
+        { command: "add_directory", directory: secondDir },
+        "directory_added",
+      );
+      assert.deepEqual(addDirFlags(addedTwo), [
+        { permissions: { additionalDirectories: [firstDir, secondDir] } },
+      ]);
+      const relativeDir = await control(
+        "add-dir-relative",
+        { command: "add_directory", directory: "relative/dir" },
+        "slash_error",
+      );
+      assert.match(String(relativeDir.event.message), /absolute/);
+      assert.deepEqual(addDirFlags(relativeDir), []);
+      const rejectedDir = join(cwd, "sdk-rejects");
+      const rejected = await control(
+        "add-dir-rejected",
+        { command: "add_directory", directory: rejectedDir },
+        "slash_error",
+      );
+      assert.match(String(rejected.event.message), /additionalDirectories/);
+      // A refused directory is not remembered: the next accepted one must not resend it.
+      const afterRejected = await control(
+        "add-dir-after-rejected",
+        { command: "add_directory", directory: join(cwd, "extra-three") },
+        "directory_added",
+      );
+      assert.deepEqual(addDirFlags(afterRejected), [
+        {
+          permissions: {
+            additionalDirectories: [firstDir, secondDir, join(cwd, "extra-three")],
+          },
+        },
+      ]);
       const mode = await control(
         "set-plan",
         { command: "set_mode", mode: "plan" },

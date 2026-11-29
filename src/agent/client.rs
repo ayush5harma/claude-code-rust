@@ -689,6 +689,13 @@ impl AgentConnection {
         })
     }
 
+    pub fn add_directory(&self, session_id: String, directory: String) -> anyhow::Result<()> {
+        self.send(CommandEnvelope {
+            request_id: None,
+            command: BridgeCommand::AddDirectory { session_id, directory },
+        })
+    }
+
     pub fn set_agent(&self, session_id: String, agent: Option<String>) -> anyhow::Result<()> {
         self.send(CommandEnvelope {
             request_id: None,
