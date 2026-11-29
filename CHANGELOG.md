@@ -4,22 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.16.3-fork.2] - 2026-11-30
+
+### Upstream sync
+
+- Upstream main at `566fb55`: dependency and CI updates (#548-#555), including the replacement of the unmaintained `clocks` crate and the `url` patch.
+
 ### Features
 
 - `Ctrl+B` moves a running foreground Bash command or subagent to the background, as in Claude Code. The turn continues with the tool's "running in the background" result, and the task row follows the SDK's own task updates. With nothing running in the foreground, `Ctrl+B` keeps its readline meaning and moves the cursor left. In the `Ctrl+T` list and the agents view it moves only the selected agent. The action is `app.background_tasks_or_move_left`. When the SDK refuses (background tasks disabled for the session) or the named task already left the foreground, a notice says so.
-
-### Dependencies
-
-- Agent SDK 0.3.332 (Claude Code 2.1.332). The bridge asks the SDK for the permission mode now in effect after `/mode` and publishes that one, `SetGoal` replaces the renamed `ProposeGoal` in the host's disallowed tools, and the settings editor lists the new `PreSkillShellCommand` hook event.
-
-### Features
-
 - Settings rows for four SDK 0.3.332 keys: Deny instead of prompting (`permissions.denyInsteadOfPrompting`, User only), Bash edit diff (`bashEditDiffEnabled`), Sync claude.ai skills (`syncClaudeAiSkills`) and Sync claude.ai plugins (`syncClaudeAiPlugins`, both User and Local only). Each is saved only in the scopes the SDK reads, so a scope that would silently ignore the value refuses the save. `maxProseWidth` is not offered: claude-rs lays out prose itself and has no prose-only width.
 - `/add-dir <path>` adds a working directory to the running session, which until now was possible only with `--add-dir` at launch. The path may be relative or start with `~`, is resolved to its real location, and is confirmed only once the SDK has accepted it. It lasts for the session and is not saved. (#47)
 
 ### Fixes
 
+- Opening or closing a terminal split (Ghostty's Cmd+D and Cmd+Shift+D) no longer scrolls the transcript through every replayed screen. A resize purges scrollback and replays the transcript over many draws; the replay is now held in one synchronized update, so the terminal shows only the finished screen, and a reading view keeps its row. The hold ends when nothing is left to draw, or after 750 ms at most. (#47)
 - Startup refusals with the SDK reasons `initialize_fields_not_delivered` and `sideload_flags_disabled` now say what to fix instead of the generic startup failure text.
+
+### Dependencies
+
+- Agent SDK 0.3.332 (Claude Code 2.1.332). The bridge asks the SDK for the permission mode now in effect after `/mode` and publishes that one, `SetGoal` replaces the renamed `ProposeGoal` in the host's disallowed tools, and the settings editor lists the new `PreSkillShellCommand` hook event.
 
 ## [0.16.3-fork.1] - 2026-11-15
 

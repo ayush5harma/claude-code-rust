@@ -50,6 +50,16 @@ The stock interface runs on Node.js with React Ink, which redraws whole frames o
 
 The additions below are measured against upstream commit `26f9b12` (v0.15.2); ordinary upstream features are not listed. The [changelog](CHANGELOG.md) has the details of each release.
 
+### v0.16.3-fork.2
+
+| Change | What it does |
+| --- | --- |
+| Background a running task with `Ctrl+B` ([#47](https://github.com/ayush5harma/claude-code-rust/issues/47)) | As in Claude Code, `Ctrl+B` moves a running foreground Bash command or subagent to the background and the turn carries on; with nothing in the foreground it still moves the cursor left. In the `Ctrl+T` list and the agents view it moves the selected agent. |
+| `/add-dir` mid-session ([#47](https://github.com/ayush5harma/claude-code-rust/issues/47)) | Adds a working directory to the running session, confirmed once the SDK accepts it; it lasts for the session and is not saved. |
+| Settings for SDK 0.3.332 ([#47](https://github.com/ayush5harma/claude-code-rust/issues/47)) | Deny instead of prompting, Bash edit diff, and Sync claude.ai skills and plugins in the settings pane, each saved only in the scopes the SDK reads. |
+| Split-pane resize without scrolling ([#47](https://github.com/ayush5harma/claude-code-rust/issues/47)) | Opening or closing a Ghostty split redraws the transcript in place instead of scrolling through every replayed screen. |
+| Dependencies | Agent SDK 0.3.332 (Claude Code 2.1.332) and upstream main at `566fb55`. |
+
 ### v0.16.3-fork.1
 
 | Change | What it does |
