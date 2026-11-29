@@ -2989,45 +2989,56 @@ fn reading_output_stays_anchored_through_streaming_resize_and_explicit_return_li
 
 /// Opening a Ghostty split (Cmd+D, Cmd+Shift+D) and closing it again changes the pane's width
 /// or height, and every change purges scrollback and replays the transcript at the new size.
-/// The replay inserts history over many frames. Each frame is drawn as a synchronized update,
-/// so before the fix the terminal showed every one of them: a blank screen, then the
-/// transcript scrolling from its first rows to its last (110 screens for the render corpus at
-/// 40x120), and a reading view that left its place and came back. Following output must keep
-/// its tail in view and reading must keep its first row on every screen the terminal can show,
-/// and coming back to a size must restore the screen first replayed at it. (The screen before
-/// any resize is not comparable: startup leaves the viewport where the shell's cursor was.)
+/// The replay inserts history over many draws. Each draw was its own synchronized update, so
+/// the terminal showed every one of them: a blank screen, then the transcript scrolling from
+/// its first rows to its last (110 screens for the render corpus at 40x120), and a reading view
+/// that left its place and came back. Following output must keep its tail in view, during a
+/// reply as well as after it, and reading must keep its first row, on every screen the terminal
+/// can show; coming back to a size must restore the screen first replayed at it. (The screen
+/// before any resize is not comparable: startup leaves the viewport where the shell's cursor
+/// was.) The fixtures are small on purpose: a replay held past its time limit shows its
+/// remaining draws again, and a slow runner must not reach that limit.
 #[test]
 fn split_pane_resizes_keep_the_followed_tail_and_the_reading_row_on_every_shown_screen() {
     const SPLIT_ROUND_TRIP: [(u16, u16); 4] =
         [(SHORT_ROWS, 60), (SHORT_ROWS, COLS), (SHORT_ROWS / 2, COLS), (SHORT_ROWS, COLS)];
-    let wait_shown = |test: &mut TerminalTest,
-                      offset: usize,
-                      (rows, cols): (u16, u16),
-                      needle: &str| {
-        test.resize_and_wait_for_draw(rows, cols);
-        test.wait_for(&format!("{needle:?} on the last screen shown at {rows}x{cols}"), |test| {
-            let (screens, open) = screens_shown_from_purge(&test.raw_since(offset), rows, cols);
-            let last = screens.last()?;
-            (!open && last.iter().any(|row| row.contains(needle))).then_some(screens)
-        })
+    // The output and the harness screen are read under one lock: during a reply the spinner
+    // draws every frame, so separate reads disagree and the list of screens keeps growing.
+    let shown_now = |test: &TerminalTest, offset: usize, (rows, cols): (u16, u16)| {
+        let output = test.output.lock().expect("output lock");
+        let current: Vec<String> = output.parser.screen().rows(0, cols).collect();
+        let (screens, open) = screens_shown_from_purge(&output.raw[offset..], rows, cols);
+        (screens, open, current)
     };
-
-    let tail = "That is the full picture.";
-    let mut test = TerminalTest::start("render-corpus", 0);
-    test.submit("continue", "continue");
-    test.wait_turn_finished(tail);
-    let mut at_original_size = None;
-    for size in SPLIT_ROUND_TRIP {
+    let resize_shown = |test: &mut TerminalTest, size: (u16, u16), needle: &str| {
         let offset = test.raw_offset();
-        let screens = wait_shown(&mut test, offset, size, tail);
+        test.resize_and_wait_for_draw(size.0, size.1);
+        test.wait_until(&format!("{needle:?} on the last screen shown at {size:?}"), |test| {
+            let (screens, open, current) = shown_now(test, offset, size);
+            screens.last().is_some_and(|last| {
+                !open && last.iter().any(|row| row.contains(needle)) && *last == current
+            })
+        });
+        shown_now(test, offset, size).0
+    };
+    let assert_every_screen = |screens: &[Vec<String>], size, keeps: &dyn Fn(&[String]) -> bool| {
         for (index, screen) in screens.iter().enumerate() {
             assert!(
-                screen.iter().any(|row| row.contains(tail)),
-                "screen {index} of {} at {size:?} lost the followed tail:\n{}",
+                keeps(screen),
+                "screen {index} of {} at {size:?} lost its place:\n{}",
                 screens.len(),
                 screen.join("\n")
             );
         }
+    };
+
+    let mut test = TerminalTest::start("native-surfaces", 80);
+    test.seed_native_history();
+    let tail = "NATIVE_END_048";
+    let mut at_original_size = None;
+    for size in SPLIT_ROUND_TRIP {
+        let screens = resize_shown(&mut test, size, tail);
+        assert_every_screen(&screens, size, &|screen| screen.iter().any(|row| row.contains(tail)));
         if size == (SHORT_ROWS, COLS) {
             let last = screens.last().cloned().expect("a shown screen");
             match &at_original_size {
@@ -3036,29 +3047,42 @@ fn split_pane_resizes_keep_the_followed_tail_and_the_reading_row_on_every_shown_
             }
         }
     }
-    test.shutdown();
 
-    let mut test = TerminalTest::start("native-surfaces", 80);
-    test.seed_native_history();
     test.send(b"\x1b[5~");
     test.wait_region_text(0, "hint", "Reading output");
     let (_, live) = test.captured_region(0, "live").expect("reading region");
     let anchor = replay_audit::native_tokens(&live).first().cloned().expect("first reading row");
     assert_ne!(anchor, "NATIVE_ROW_001", "the reading view must be scrolled away from both ends");
     for size in SPLIT_ROUND_TRIP {
-        let offset = test.raw_offset();
-        let screens = wait_shown(&mut test, offset, size, &anchor);
-        for (index, screen) in screens.iter().enumerate() {
-            assert_eq!(
-                replay_audit::native_tokens(screen).first(),
-                Some(&anchor),
-                "screen {index} of {} at {size:?} moved the reading view:\n{}",
-                screens.len(),
-                screen.join("\n")
-            );
-        }
+        let screens = resize_shown(&mut test, size, &anchor);
+        assert_every_screen(&screens, size, &|screen| {
+            replay_audit::native_tokens(screen).first() == Some(&anchor)
+        });
     }
     test.assert_native_reading_slice();
+    test.finish_replay();
+
+    // A replay during a reply stops at the reply's mutable rows and draws them one update later.
+    // The screen in between has the committed prefix but not the newest line.
+    let mut test = TerminalTest::start("replay-code-audit", 12);
+    test.seed_native_history();
+    test.submit("UNFINISHED_CODE_BLOCK", "UNFINISHED_CODE_BLOCK");
+    test.wait_until("held reply with every code line", |test| {
+        test.prompts().last().is_some_and(|prompt| {
+            test.journal().iter().any(|event| {
+                event["name"] == "reply-held" && event["message_uuid"] == prompt["message_uuid"]
+            })
+        }) && test.ordered_source("code line ") == (1..=12).collect::<Vec<_>>()
+    });
+    let newest = "code line 12";
+    for size in [(SHORT_ROWS, 60), (SHORT_ROWS, COLS)] {
+        let screens = resize_shown(&mut test, size, newest);
+        assert_every_screen(&screens, size, &|screen| {
+            screen.iter().any(|row| row.contains(newest))
+        });
+    }
+    test.release();
+    test.wait_screen("[READY]");
     test.finish_replay();
 }
 
@@ -4342,7 +4366,8 @@ fn screens_shown_from_purge(raw: &[u8], rows: u16, cols: u16) -> (Vec<Vec<String
             window == BEGIN_SYNCHRONIZED_UPDATE || window == END_SYNCHRONIZED_UPDATE
         })
     };
-    let purge = raw.windows(4).rposition(|window| window == b"\x1b[3J").expect("scrollback purge");
+    // From the first purge: several sizes can arrive before the replay settles.
+    let purge = raw.windows(4).position(|window| window == b"\x1b[3J").expect("scrollback purge");
     let mut synchronized = false;
     let mut at = 0;
     while let Some(offset) = marker_at(at, purge) {
@@ -4351,6 +4376,8 @@ fn screens_shown_from_purge(raw: &[u8], rows: u16, cols: u16) -> (Vec<Vec<String
     }
     // The purge erases the screen and scrollback, so a blank screen is its exact predecessor.
     let mut parser = capture_parser(rows, cols);
+    // Chat runs with line wrap off (set once at startup, before `raw`).
+    parser.process(b"\x1b[?7l");
     let mut screens = Vec::new();
     let shown = |parser: &vt100::Parser| parser.screen().rows(0, cols).collect::<Vec<_>>();
     at = purge;
