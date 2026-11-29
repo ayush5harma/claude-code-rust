@@ -77,7 +77,7 @@ fn chat_blocked_default_bindings() -> [KeyBinding; 1] {
     )]
 }
 
-fn chat_control_default_bindings() -> [KeyBinding; 15] {
+fn chat_control_default_bindings() -> [KeyBinding; 16] {
     [
         KeyBinding::default(
             KeyContext::ChatInput,
@@ -93,6 +93,13 @@ fn chat_control_default_bindings() -> [KeyBinding; 15] {
             KeyContext::ChatInput,
             KeySpec::char('g', KeyModifiers::CONTROL),
             KeyAction::App(AppAction::OpenExternalEditor),
+        ),
+        // The official CLI uses Ctrl+B, which is readline cursor-left in this
+        // composer; Ctrl+X is unbound in every context.
+        KeyBinding::default(
+            KeyContext::ChatInput,
+            KeySpec::char('x', KeyModifiers::CONTROL),
+            KeyAction::App(AppAction::BackgroundTasks),
         ),
         KeyBinding::default(
             KeyContext::ChatInput,

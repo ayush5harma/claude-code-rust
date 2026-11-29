@@ -21,6 +21,7 @@ pub enum AppAction {
     ClearInputOrQuit,
     Redraw,
     CancelTurn,
+    BackgroundTasks,
     SubmitInput,
     FocusPromptOrAcceptSuggestion,
     NextMode,

@@ -644,6 +644,10 @@ fn request_stop(app: &mut App) {
 /// this view, and Esc or the toggle key returns to the chat.
 pub(crate) fn handle_list_key(app: &mut App, key: KeyEvent) {
     use crate::app::keymap::{AppAction, KeyAction, KeyContext};
+    if is_background_key(app, key) {
+        crate::app::background_tasks::background_selected(app);
+        return;
+    }
     if key.code == KeyCode::Esc
         || app
             .keymap
@@ -668,7 +672,19 @@ pub(crate) fn handle_list_key(app: &mut App, key: KeyEvent) {
     }
 }
 
+/// The chat's background key, so the list and the view answer to a remapped one too.
+fn is_background_key(app: &App, key: KeyEvent) -> bool {
+    use crate::app::keymap::{AppAction, KeyAction, KeyContext};
+    app.keymap
+        .resolve_event(KeyContext::ChatInput, key)
+        .is_some_and(|binding| binding.action == KeyAction::App(AppAction::BackgroundTasks))
+}
+
 pub(crate) fn handle_key(app: &mut App, key: KeyEvent) {
+    if app.agents.transcript.is_none() && is_background_key(app, key) {
+        crate::app::background_tasks::background_selected(app);
+        return;
+    }
     if !matches!(key.modifiers, KeyModifiers::NONE | KeyModifiers::SHIFT) {
         return;
     }

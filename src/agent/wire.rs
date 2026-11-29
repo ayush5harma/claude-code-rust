@@ -137,6 +137,13 @@ pub enum BridgeCommand {
     CancelTurn {
         session_id: String,
     },
+    /// Move a foreground task to the background: the one its `tool_use` block started,
+    /// or every foreground task when `tool_use_id` is absent.
+    BackgroundTasks {
+        session_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tool_use_id: Option<String>,
+    },
     SetModel {
         session_id: String,
         model: String,
@@ -301,6 +308,7 @@ impl BridgeCommand {
             Self::Prompt { .. } => "prompt",
             Self::SideQuestion { .. } => "side_question",
             Self::CancelTurn { .. } => "cancel_turn",
+            Self::BackgroundTasks { .. } => "background_tasks",
             Self::SetModel { .. } => "set_model",
             Self::SetMode { .. } => "set_mode",
             Self::SetEffort { .. } => "set_effort",
@@ -351,6 +359,7 @@ impl BridgeCommand {
             | Self::Prompt { session_id, .. }
             | Self::SideQuestion { session_id, .. }
             | Self::CancelTurn { session_id }
+            | Self::BackgroundTasks { session_id, .. }
             | Self::SetModel { session_id, .. }
             | Self::SetMode { session_id, .. }
             | Self::SetEffort { session_id, .. }
@@ -407,6 +416,7 @@ impl BridgeCommand {
             | Self::Prompt { .. }
             | Self::SideQuestion { .. }
             | Self::CancelTurn { .. }
+            | Self::BackgroundTasks { .. }
             | Self::SetModel { .. }
             | Self::SetMode { .. }
             | Self::SetEffort { .. }
@@ -682,6 +692,14 @@ pub enum BridgeEvent {
         run_id: Option<String>,
         error: Option<String>,
     },
+    BackgroundTasksResult {
+        session_id: String,
+        #[serde(default)]
+        tool_use_id: Option<String>,
+        backgrounded: bool,
+        #[serde(default)]
+        error: Option<String>,
+    },
     RewindTargets {
         session_id: String,
         targets: Vec<types::RewindTarget>,
@@ -762,6 +780,7 @@ impl BridgeEvent {
             Self::SubagentsListed { .. } => "subagents_listed",
             Self::SubagentMessages { .. } => "subagent_messages",
             Self::SubagentStopResult { .. } => "subagent_stop_result",
+            Self::BackgroundTasksResult { .. } => "background_tasks_result",
             Self::RewindTargets { .. } => "rewind_targets",
             Self::SessionHistoryExport { .. } => "session_history_export",
             Self::RewindResult { .. } => "rewind_result",
@@ -807,6 +826,7 @@ impl BridgeEvent {
             | Self::SubagentsListed { session_id, .. }
             | Self::SubagentMessages { session_id, .. }
             | Self::SubagentStopResult { session_id, .. }
+            | Self::BackgroundTasksResult { session_id, .. }
             | Self::RewindTargets { session_id, .. }
             | Self::SessionHistoryExport { session_id, .. }
             | Self::RewindResult { session_id, .. }
@@ -866,6 +886,7 @@ impl BridgeEvent {
             | Self::SubagentsListed { .. }
             | Self::SubagentMessages { .. }
             | Self::SubagentStopResult { .. }
+            | Self::BackgroundTasksResult { .. }
             | Self::RewindTargets { .. }
             | Self::SessionHistoryExport { .. }
             | Self::RewindResult { .. }

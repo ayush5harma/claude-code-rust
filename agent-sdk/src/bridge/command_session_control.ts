@@ -54,6 +54,7 @@ type SessionControlCommand = Extract<
     command:
       | "prompt"
       | "cancel_turn"
+      | "background_tasks"
       | "set_model"
       | "set_mode"
       | "set_effort"
@@ -109,6 +110,9 @@ export async function handleSessionControlCommand(
         sessionById,
         slashError,
       });
+      return;
+    case "background_tasks":
+      await backgroundTasks(command, requestId);
       return;
     case "set_model":
       await setModel(command, requestId);
@@ -192,6 +196,32 @@ function handlePrompt(
     },
     requestId,
   );
+}
+
+/**
+ * Moves a blocking Bash command or subagent to the background: the one its tool_use started, or
+ * every foreground task. The answer only says what the SDK did; the task rows change through the
+ * lifecycle's own task_updated, and the blocked tool call returns its own result.
+ */
+async function backgroundTasks(
+  command: Extract<SessionControlCommand, { command: "background_tasks" }>,
+  requestId: string | undefined,
+): Promise<void> {
+  const result = {
+    event: "background_tasks_result" as const,
+    session_id: command.session_id,
+    ...(command.tool_use_id === undefined ? {} : { tool_use_id: command.tool_use_id }),
+  };
+  const session = sessionById(command.session_id);
+  try {
+    if (!session || session.closing) throw new Error("No active session is available.");
+    const backgrounded = await session.query.backgroundTasks(command.tool_use_id);
+    writeEvent({ ...result, backgrounded }, requestId);
+  } catch (error) {
+    // The SDK throws when background tasks are disabled for the session; nothing moved.
+    const message = error instanceof Error ? error.message : String(error);
+    writeEvent({ ...result, backgrounded: false, error: message }, requestId);
+  }
 }
 
 async function setModel(

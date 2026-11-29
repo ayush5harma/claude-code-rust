@@ -258,6 +258,14 @@ pub enum ClientEvent {
         request_id: Option<String>,
         error: Option<String>,
     },
+    /// The SDK's answer to a request to move foreground tasks to the background.
+    /// The task rows change through the lifecycle, not through this answer.
+    BackgroundTasksResult {
+        session_id: String,
+        tool_use_id: Option<String>,
+        backgrounded: bool,
+        error: Option<String>,
+    },
     /// Rewind target candidates loaded from persisted SDK session history.
     RewindTargetsReceived {
         session_id: String,
@@ -340,6 +348,7 @@ impl ClientEvent {
             | Self::SubagentsListed { session_id, .. }
             | Self::SubagentMessagesReceived { session_id, .. }
             | Self::SubagentStopResult { session_id, .. }
+            | Self::BackgroundTasksResult { session_id, .. }
             | Self::SessionHistoryChunk { session_id, .. }
             | Self::McpSnapshotReceived { session_id, .. } => Some(session_id),
             Self::SlashCommandError { session_id, .. } => session_id.as_deref(),
