@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Dependencies
+
+- Agent SDK 0.3.332 (Claude Code 2.1.332). The bridge asks the SDK for the permission mode now in effect after `/mode` and publishes that one, `SetGoal` replaces the renamed `ProposeGoal` in the host's disallowed tools, and the settings editor lists the new `PreSkillShellCommand` hook event.
+
+### Fixes
+
+- Startup refusals with the SDK reasons `initialize_fields_not_delivered` and `sideload_flags_disabled` now say what to fix instead of the generic startup failure text.
+
 ## [0.16.3-fork.1] - 2026-11-15
 
 ### Upstream sync
