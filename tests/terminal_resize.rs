@@ -2987,6 +2987,76 @@ fn reading_output_stays_anchored_through_streaming_resize_and_explicit_return_li
     }
 }
 
+/// Opening a Ghostty split (Cmd+D, Cmd+Shift+D) and closing it again changes the pane's width
+/// or height, and every change purges scrollback and replays the transcript at the new size.
+/// The replay inserts history over many frames. Each frame is drawn as a synchronized update,
+/// so before the fix the terminal showed every one of them: a blank screen, then the
+/// transcript scrolling from its first rows to its last (110 screens for the render corpus at
+/// 40x120), and a reading view that left its place and came back. Following output must keep
+/// its tail in view and reading must keep its first row on every screen the terminal can show,
+/// and a round trip back to the original size must restore the original screen.
+#[test]
+fn split_pane_resizes_keep_the_followed_tail_and_the_reading_row_on_every_shown_screen() {
+    const SPLIT_ROUND_TRIP: [(u16, u16); 4] =
+        [(SHORT_ROWS, 60), (SHORT_ROWS, COLS), (SHORT_ROWS / 2, COLS), (SHORT_ROWS, COLS)];
+    let wait_shown = |test: &mut TerminalTest,
+                      offset: usize,
+                      (rows, cols): (u16, u16),
+                      needle: &str| {
+        test.resize_and_wait_for_draw(rows, cols);
+        test.wait_for(&format!("{needle:?} on the last screen shown at {rows}x{cols}"), |test| {
+            let (screens, open) = screens_shown_from_purge(&test.raw_since(offset), rows, cols);
+            let last = screens.last()?;
+            (!open && last.iter().any(|row| row.contains(needle))).then_some(screens)
+        })
+    };
+
+    let tail = "That is the full picture.";
+    let mut test = TerminalTest::start("render-corpus", 0);
+    test.submit("continue", "continue");
+    test.wait_turn_finished(tail);
+    let original = test.screen_rows();
+    for size in SPLIT_ROUND_TRIP {
+        let offset = test.raw_offset();
+        let screens = wait_shown(&mut test, offset, size, tail);
+        for (index, screen) in screens.iter().enumerate() {
+            assert!(
+                screen.iter().any(|row| row.contains(tail)),
+                "screen {index} of {} at {size:?} lost the followed tail:\n{}",
+                screens.len(),
+                screen.join("\n")
+            );
+        }
+        if size == (SHORT_ROWS, COLS) {
+            assert_eq!(screens.last(), Some(&original), "a round trip restores the screen");
+        }
+    }
+    test.shutdown();
+
+    let mut test = TerminalTest::start("native-surfaces", 80);
+    test.seed_native_history();
+    test.send(b"\x1b[5~");
+    test.wait_region_text(0, "hint", "Reading output");
+    let (_, live) = test.captured_region(0, "live").expect("reading region");
+    let anchor = replay_audit::native_tokens(&live).first().cloned().expect("first reading row");
+    assert_ne!(anchor, "NATIVE_ROW_001", "the reading view must be scrolled away from both ends");
+    for size in SPLIT_ROUND_TRIP {
+        let offset = test.raw_offset();
+        let screens = wait_shown(&mut test, offset, size, &anchor);
+        for (index, screen) in screens.iter().enumerate() {
+            assert_eq!(
+                replay_audit::native_tokens(screen).first(),
+                Some(&anchor),
+                "screen {index} of {} at {size:?} moved the reading view:\n{}",
+                screens.len(),
+                screen.join("\n")
+            );
+        }
+    }
+    test.assert_native_reading_slice();
+    test.finish_replay();
+}
+
 #[allow(clippy::expect_used)]
 fn notification_bells(test: &TerminalTest) -> usize {
     let output = test.output.lock().expect("captured terminal");
@@ -4251,6 +4321,50 @@ fn alternate_transitions(raw: &[u8]) -> Vec<bool> {
             _ => None,
         })
         .collect()
+}
+
+const BEGIN_SYNCHRONIZED_UPDATE: &[u8] = b"\x1b[?2026h";
+const END_SYNCHRONIZED_UPDATE: &[u8] = b"\x1b[?2026l";
+
+/// The screens a terminal that honours synchronized output (mode 2026, as Ghostty does) can
+/// show while it processes `raw` from its scrollback purge on: one when each synchronized
+/// update ends, and one after each run of output written outside an update. The second value
+/// is whether an update is still open at the end of `raw`, so nothing after it was shown yet.
+fn screens_shown_from_purge(raw: &[u8], rows: u16, cols: u16) -> (Vec<Vec<String>>, bool) {
+    let marker_at = |from: usize, until: usize| {
+        raw[from..until].windows(BEGIN_SYNCHRONIZED_UPDATE.len()).position(|window| {
+            window == BEGIN_SYNCHRONIZED_UPDATE || window == END_SYNCHRONIZED_UPDATE
+        })
+    };
+    let purge = raw.windows(4).rposition(|window| window == b"\x1b[3J").expect("scrollback purge");
+    let mut synchronized = false;
+    let mut at = 0;
+    while let Some(offset) = marker_at(at, purge) {
+        synchronized = raw[at + offset..].starts_with(BEGIN_SYNCHRONIZED_UPDATE);
+        at += offset + BEGIN_SYNCHRONIZED_UPDATE.len();
+    }
+    // The purge erases the screen and scrollback, so a blank screen is its exact predecessor.
+    let mut parser = capture_parser(rows, cols);
+    let mut screens = Vec::new();
+    let shown = |parser: &vt100::Parser| parser.screen().rows(0, cols).collect::<Vec<_>>();
+    at = purge;
+    loop {
+        let next = marker_at(at, raw.len());
+        let output = &raw[at..next.map_or(raw.len(), |offset| at + offset)];
+        parser.process(output);
+        if !synchronized && !output.is_empty() {
+            screens.push(shown(&parser));
+        }
+        let Some(offset) = next else { break };
+        at += offset + BEGIN_SYNCHRONIZED_UPDATE.len();
+        let begins =
+            raw[at - BEGIN_SYNCHRONIZED_UPDATE.len()..].starts_with(BEGIN_SYNCHRONIZED_UPDATE);
+        if synchronized && !begins {
+            screens.push(shown(&parser));
+        }
+        synchronized = begins;
+    }
+    (screens, synchronized)
 }
 
 #[allow(clippy::expect_used, clippy::panic)]
