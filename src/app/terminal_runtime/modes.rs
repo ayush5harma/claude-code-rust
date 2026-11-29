@@ -311,6 +311,22 @@ mod tests {
     }
 
     #[test]
+    fn shutdown_and_release_to_child_leave_no_synchronized_update_open() {
+        for actions in [shutdown_restore_actions(), release_to_child_actions()] {
+            let io = FailingIo::new("no failure");
+            let modes = TerminalModes::new(io.clone());
+            // A purge replay holds an update open across draws when the owner changes.
+            modes.io.command(crossterm::terminal::BeginSynchronizedUpdate).expect("begin");
+
+            modes.apply(actions).expect("mode actions");
+
+            let attempted = io.attempted.lock().expect("attempt log");
+            let last = attempted.iter().rev().find(|op| op.starts_with("\x1b[?2026"));
+            assert_eq!(last.map(String::as_str), Some("\x1b[?2026l"), "{actions:?}");
+        }
+    }
+
+    #[test]
     fn restore_continues_past_a_failed_action_and_reports_the_first() {
         let io = FailingIo::new("\x1b[?25h");
         let modes = TerminalModes::new(io.clone());
