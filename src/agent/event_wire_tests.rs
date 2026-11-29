@@ -688,3 +688,56 @@ fn subagent_envelopes_preserve_transcripts_errors_and_stop_run_identity() {
         }
     );
 }
+
+#[test]
+fn background_task_envelopes_carry_the_target_and_each_sdk_answer() {
+    // "All foreground tasks" is the SDK's call with no id, so the id must be absent, not null.
+    let encode = |tool_use_id: Option<&str>| {
+        serde_json::to_value(CommandEnvelope {
+            request_id: None,
+            command: BridgeCommand::BackgroundTasks {
+                session_id: "s1".into(),
+                tool_use_id: tool_use_id.map(str::to_owned),
+            },
+        })
+        .unwrap()
+    };
+    assert_eq!(encode(None), json!({"command":"background_tasks","session_id":"s1"}));
+    assert_eq!(
+        encode(Some("toolu-1")),
+        json!({"command":"background_tasks","session_id":"s1","tool_use_id":"toolu-1"})
+    );
+
+    let answer = |raw: Value| decode(raw).event;
+    assert_eq!(
+        answer(json!({"event":"background_tasks_result","session_id":"s1","backgrounded":true})),
+        BridgeEvent::BackgroundTasksResult {
+            session_id: "s1".into(),
+            tool_use_id: None,
+            backgrounded: true,
+            error: None,
+        }
+    );
+    assert_eq!(
+        answer(
+            json!({"event":"background_tasks_result","session_id":"s1","tool_use_id":"toolu-1","backgrounded":false})
+        ),
+        BridgeEvent::BackgroundTasksResult {
+            session_id: "s1".into(),
+            tool_use_id: Some("toolu-1".into()),
+            backgrounded: false,
+            error: None,
+        }
+    );
+    assert_eq!(
+        answer(
+            json!({"event":"background_tasks_result","session_id":"s1","backgrounded":false,"error":"Background tasks are disabled in this session."})
+        ),
+        BridgeEvent::BackgroundTasksResult {
+            session_id: "s1".into(),
+            tool_use_id: None,
+            backgrounded: false,
+            error: Some("Background tasks are disabled in this session.".into()),
+        }
+    );
+}

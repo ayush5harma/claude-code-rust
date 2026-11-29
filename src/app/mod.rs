@@ -3,6 +3,7 @@
 pub(crate) mod activity;
 pub(crate) mod agents;
 pub(crate) mod auth;
+mod background_tasks;
 mod btw;
 mod cache_policy;
 pub(crate) mod claude_cli;

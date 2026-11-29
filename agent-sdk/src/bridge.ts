@@ -1005,6 +1005,7 @@ async function handleCommand(
     }
     case "prompt":
     case "cancel_turn":
+    case "background_tasks":
     case "set_model":
     case "set_mode":
     case "set_effort":

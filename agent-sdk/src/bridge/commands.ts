@@ -505,6 +505,12 @@ export function parseCommandEnvelope(line: string): {
           command: "cancel_turn",
           session_id: expectString(raw, "session_id", "cancel_turn"),
         };
+      case "background_tasks":
+        return {
+          command: "background_tasks",
+          session_id: expectString(raw, "session_id", "background_tasks"),
+          tool_use_id: optionalString(raw, "tool_use_id", "background_tasks"),
+        };
       case "set_model":
         return {
           command: "set_model",

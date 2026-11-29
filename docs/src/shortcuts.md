@@ -39,6 +39,7 @@ Open `/plugins`. `Left` and `Right` switch between Installed, Plugins, Marketpla
 | `Up`, `Down` | Select a subagent. |
 | `Enter` | Open the selected subagent's saved transcript. |
 | `s` | Ask the selected running subagent to stop. |
+| `Ctrl+B` | Move the selected subagent to the background while its tool call still waits on it. |
 | `r` | Check again which subagents have a saved transcript, and read the selected subagent's response again. |
 | `Page Up`, `Page Down` | Scroll the selected subagent's details. |
 | `Esc` | Return to chat with the draft unchanged. |
@@ -55,6 +56,7 @@ In a transcript, `Up` and `Down` scroll, `Page Up` and `Page Down` scroll by a p
 | `Page Up`, `Page Down` | Scroll the selected subagent's details. |
 | `Enter` | Open the selected subagent's saved transcript. |
 | `s` | Ask the selected running subagent to stop. |
+| `Ctrl+B` | Move the selected subagent to the background while its tool call still waits on it. |
 | `r` | Check again which subagents have a saved transcript. |
 | `Esc` | Return to chat with the draft unchanged. |
 
@@ -69,9 +71,10 @@ In a transcript, `Up` and `Down` scroll, `Page Up` and `Page Down` scroll by a p
 | `Esc` | Cancel the active assistant turn. Press twice on an empty prompt to open the rewind picker. |
 | `Ctrl+C` | Clear the local draft, or quit when the draft is empty. |
 | `Ctrl+D` | Delete after the cursor, or quit when the draft is empty. |
+| `Ctrl+B` | Move the running foreground Bash command or subagent to the background, as in Claude Code; the turn continues. With nothing running in the foreground it moves the cursor one character left. |
 | `Ctrl+G` | Edit the draft in `$VISUAL` or `$EDITOR`. A failed editor preserves the draft. |
 | `Ctrl+O` | Show a snapshot of retained user, assistant and visible tool text; press again or `Esc` to close. Reopen to refresh. |
-| `Ctrl+T` | Show Plan, Agents and Other tasks. Up/Down selects an agent; Enter opens it in the [Agents view](#agents-view). Press again or `Esc` to close. |
+| `Ctrl+T` | Show Plan, Agents and Other tasks. Up/Down selects an agent; Enter opens it in the [Agents view](#agents-view). `Ctrl+B` moves the selected agent to the background. Press again or `Esc` to close. |
 | `Alt+R` | Open the rewind picker directly. |
 | `Ctrl+F` | Search retained transcript text. |
 | `Tab` | Focus prompts or accept suggestions. |
@@ -94,7 +97,7 @@ Readline-style bindings are also supported:
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl+A`, `Ctrl+E` | Move to line start or line end. |
-| `Ctrl+B` | Move one character left. |
+| `Ctrl+B` | Move one character left when no task runs in the foreground (see `Ctrl+B` above). |
 | `Ctrl+H` | Delete before cursor. |
 | `Ctrl+K` | Kill to line end. |
 | `Ctrl+U` | Kill to line start. |

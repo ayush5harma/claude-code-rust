@@ -187,6 +187,7 @@ test("unblocking commands bypass held session and lifecycle work without holding
     { name: "mcp_oauth_callback_url", blocker: "new_session" },
     { name: "side_question", blocker: "set_model" },
     { name: "stop_subagent", blocker: "new_session" },
+    { name: "background_tasks", blocker: "set_model" },
   ];
   for (const { name, blocker } of cases) {
     await t.test(`${name} bypasses ${blocker}`, { timeout: 1_000 }, async (row) => {
