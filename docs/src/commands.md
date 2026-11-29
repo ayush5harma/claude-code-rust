@@ -43,6 +43,7 @@ For step-by-step use of resume, fork, export, copy and Git review, see [Work wit
 | `/rewind` | `/rewind <user_message_uuid> <both\|conversation\|code>` | Restore conversation, code, or both to a previous user message. |
 | `/reload` | `/reload` | Re-read skills and output styles from disk for the active session. |
 | `/export` | `/export [path]` | Save the complete conversation as a Markdown file. |
+| `/add-dir` | `/add-dir <path>` | Give the active session access to another directory for the rest of the session. |
 
 In the `/resume` picker, `t` edits the selected session's SDK tag; pasting inserts at the end of the draft as one line (line breaks become spaces), `Ctrl+U` clears the draft and Enter saves it (an empty tag clears the saved tag). `d` opens deletion confirmation for the selected ID, and only `y` confirms it. Esc cancels either action before submission. The active session cannot be deleted; switch to another session first. Tags and deletions persist through the public Agent SDK session APIs, and the picker refreshes after the SDK acknowledges them.
 
@@ -59,6 +60,12 @@ The command menu includes the full merged inventory and scrolls as you move thro
 ## Reloading skills and output styles
 
 `/reload` asks the active session to re-read skills and output styles from disk, so a skill or style you just edited applies without restarting. The input is blocked until the SDK has answered both reloads, output styles first, then a single notice reports how many skills and output styles it found. The two halves are reported separately: one that fails shows its error next to the count for the other, and one that does not answer within 10 seconds is reported as unanswered (it may still apply) instead of as a failure. Before it runs, `/reload` waits for earlier requests for the same session to finish. If they take longer than 10 seconds from when `/reload` reached the bridge, whether stalled or just slow, `/reload` is skipped, nothing is reloaded, and a notice says so; it does not run later when the earlier request finishes. Once started, each half is given 10 seconds, so the input can stay blocked for up to 30 seconds in all; either way it is released. The slash command list picks up new or changed skills through the SDK's own command-list update. `/reload` does not reload plugins; use the Plugins tab for that.
+
+## Adding a directory to a running session
+
+`/add-dir <path>` lets Claude read and edit files in another directory without restarting. The path is everything after the command, so spaces need no quoting; it may be relative to the session directory or start with `~`. The app checks that it is an existing directory, resolves links to the real path, and sends that path to the SDK. The input is blocked until the SDK has accepted it, and only then does a notice say the directory was added; a path that does not exist, is a file, or is refused by the SDK produces an error notice instead and changes nothing.
+
+The directory applies to the current session only. It is not written to any settings file, and a session started afterwards with `/new-session` or `/resume` does not have it, although directories given with `--add-dir` at launch are kept for every session. To add one permanently, start with `--add-dir` or set `permissions.additionalDirectories` in your settings. Directories from launch and from earlier `/add-dir` calls stay available. `/add-dir` runs between turns, like `/model`.
 
 ## Session picker additions
 

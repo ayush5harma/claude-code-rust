@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - Agent SDK 0.3.332 (Claude Code 2.1.332). The bridge asks the SDK for the permission mode now in effect after `/mode` and publishes that one, `SetGoal` replaces the renamed `ProposeGoal` in the host's disallowed tools, and the settings editor lists the new `PreSkillShellCommand` hook event.
 
+### Features
+
+- `/add-dir <path>` adds a working directory to the running session, which until now was possible only with `--add-dir` at launch. The path may be relative or start with `~`, is resolved to its real location, and is confirmed only once the SDK has accepted it. It lasts for the session and is not saved. (#47)
+
 ### Fixes
 
 - Startup refusals with the SDK reasons `initialize_fields_not_delivered` and `sideload_flags_disabled` now say what to fix instead of the generic startup failure text.
