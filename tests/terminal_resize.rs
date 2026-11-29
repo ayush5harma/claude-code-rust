@@ -2998,6 +2998,11 @@ fn reading_output_stays_anchored_through_streaming_resize_and_explicit_return_li
 /// before any resize is not comparable: startup leaves the viewport where the shell's cursor
 /// was.) The fixtures are small on purpose: a replay held past its time limit shows its
 /// remaining draws again, and a slow runner must not reach that limit.
+// Measured 2026-11-29 on windows-latest: ConPTY re-renders the app's output into frames of
+// its own instead of passing the synchronized-update bytes through, so the screens this test
+// derives from the raw stream are ConPTY's (a blank row arrives as spaces; a reading-mode
+// frame arrives without its transcript rows). The fix targets Unix terminals such as Ghostty.
+#[cfg(not(windows))]
 #[test]
 fn split_pane_resizes_keep_the_followed_tail_and_the_reading_row_on_every_shown_screen() {
     const SPLIT_ROUND_TRIP: [(u16, u16); 4] =
@@ -3040,14 +3045,7 @@ fn split_pane_resizes_keep_the_followed_tail_and_the_reading_row_on_every_shown_
         let screens = resize_shown(&mut test, size, tail);
         assert_every_screen(&screens, size, &|screen| screen.iter().any(|row| row.contains(tail)));
         if size == (SHORT_ROWS, COLS) {
-            // Compared without trailing blanks: Windows ConPTY reports an erased row
-            // as spaces where Unix PTYs report it empty, on an identical screen.
-            let last: Vec<String> = screens
-                .last()
-                .expect("a shown screen")
-                .iter()
-                .map(|row| row.trim_end().to_owned())
-                .collect();
+            let last = screens.last().cloned().expect("a shown screen");
             match &at_original_size {
                 Some(first) => assert_eq!(&last, first, "a round trip restores the screen"),
                 None => at_original_size = Some(last),
@@ -4359,13 +4357,17 @@ fn alternate_transitions(raw: &[u8]) -> Vec<bool> {
         .collect()
 }
 
+// Used only by the split-pane test, which does not run on Windows (see there).
+#[cfg(not(windows))]
 const BEGIN_SYNCHRONIZED_UPDATE: &[u8] = b"\x1b[?2026h";
+#[cfg(not(windows))]
 const END_SYNCHRONIZED_UPDATE: &[u8] = b"\x1b[?2026l";
 
 /// The screens a terminal that honours synchronized output (mode 2026, as Ghostty does) can
 /// show while it processes `raw` from its scrollback purge on: one when each synchronized
 /// update ends, and one after each run of output written outside an update. The second value
 /// is whether an update is still open at the end of `raw`, so nothing after it was shown yet.
+#[cfg(not(windows))]
 #[allow(clippy::expect_used)]
 fn screens_shown_from_purge(raw: &[u8], rows: u16, cols: u16) -> (Vec<Vec<String>>, bool) {
     let marker_at = |from: usize, until: usize| {
