@@ -90,7 +90,7 @@ fn answer(app: &mut App, session_id: &str, backgrounded: bool, error: Option<&st
 }
 
 #[test]
-fn the_background_key_asks_for_every_foreground_task_only_while_one_runs() {
+fn ctrl_b_moves_the_cursor_left_while_no_task_runs_in_the_foreground() {
     let (mut app, mut commands) = connected_app();
     lifecycle(
         &mut app,
@@ -99,32 +99,24 @@ fn the_background_key_asks_for_every_foreground_task_only_while_one_runs() {
             task("shell-done", "local_bash", TaskStatus::Completed, false),
         ],
     );
-    ctrl(&mut app, 'x');
+    // Seeded, not typed: keys sent this fast would be held as a paste burst.
+    app.input.set_text("ab");
+    let notices_before = chat_notices(&app);
+    ctrl(&mut app, 'b');
+    assert_eq!(app.input.cursor_col(), 1, "readline cursor-left");
     assert_eq!(sent(&mut commands), [], "a background or finished task is not in the foreground");
-    let notices = chat_notices(&app);
-    assert!(
-        notices.iter().any(|text| text.contains("No task is running in the foreground")),
-        "{notices:?}"
-    );
-
-    lifecycle(&mut app, vec![task("shell-fg", "local_bash", TaskStatus::InProgress, false)]);
-    ctrl(&mut app, 'x');
-    // From the composer it is the official Ctrl+B: every foreground task, named by none.
-    assert_eq!(sent(&mut commands), [background(None)]);
-    assert!(app.input.is_empty(), "the key does not type into the draft");
+    assert_eq!(chat_notices(&app), notices_before, "a cursor move explains nothing");
 }
 
 #[test]
-fn readline_ctrl_b_keeps_moving_the_cursor_and_never_backgrounds() {
+fn ctrl_b_backgrounds_every_foreground_task_without_moving_the_cursor() {
     let (mut app, mut commands) = connected_app();
+    app.input.set_text("ab");
     lifecycle(&mut app, vec![task("shell-fg", "local_bash", TaskStatus::InProgress, false)]);
-    for ch in ['a', 'b'] {
-        key(&mut app, KeyCode::Char(ch), KeyModifiers::NONE);
-    }
     ctrl(&mut app, 'b');
-    key(&mut app, KeyCode::Char('x'), KeyModifiers::NONE);
-    assert_eq!(app.input.text(), "axb");
-    assert_eq!(sent(&mut commands), []);
+    // From the composer it is Claude Code's Ctrl+B: every foreground task, named by none.
+    assert_eq!(sent(&mut commands), [background(None)]);
+    assert_eq!((app.input.text(), app.input.cursor_col()), ("ab".to_owned(), 2), "draft untouched");
 }
 
 #[test]
@@ -146,13 +138,13 @@ fn the_agents_list_and_view_target_only_the_selected_foreground_agent() {
         open(&mut app);
         app.agents.selected_task_id = Some("agent-fg".to_owned());
         let _ = sent(&mut commands);
-        ctrl(&mut app, 'x');
+        ctrl(&mut app, 'b');
         assert_eq!(sent(&mut commands), [background(Some("toolu-agent-fg"))], "view {in_view}");
 
         app.agents.selected_task_id = Some("agent-bg".to_owned());
         app.agents.notice = None;
         let chat_before = chat_notices(&app).len();
-        ctrl(&mut app, 'x');
+        ctrl(&mut app, 'b');
         let _ = sent(&mut commands);
         let explained = app.agents.notice.as_ref().map(|notice| notice.text.clone());
         let chat_after = chat_notices(&app);
@@ -165,7 +157,7 @@ fn the_agents_list_and_view_target_only_the_selected_foreground_agent() {
         }
         crate::app::view::set_chat_surface(&mut app);
     }
-    ctrl(&mut app, 'x');
+    ctrl(&mut app, 'b');
     assert_eq!(
         sent(&mut commands),
         [background(None)],
@@ -200,8 +192,9 @@ fn answers_explain_only_what_did_not_happen_and_leave_rows_to_the_lifecycle() {
 #[test]
 fn the_background_action_follows_a_remapped_key() {
     let (mut app, mut commands) = connected_app();
-    let action = KeyAction::from_id("app.background_tasks").expect("catalogued action id");
-    assert_eq!(action, KeyAction::App(AppAction::BackgroundTasks));
+    let action =
+        KeyAction::from_id("app.background_tasks_or_move_left").expect("catalogued action id");
+    assert_eq!(action, KeyAction::App(AppAction::BackgroundTasksOrMoveLeft));
     app.keymap = ResolvedKeymap::from_bindings([KeyBinding::new(
         KeyContext::ChatInput,
         "ctrl-n".parse().expect("key"),
@@ -210,7 +203,7 @@ fn the_background_action_follows_a_remapped_key() {
     )])
     .expect("remapped keymap");
     lifecycle(&mut app, vec![task("shell-fg", "local_bash", TaskStatus::InProgress, false)]);
-    ctrl(&mut app, 'x');
+    ctrl(&mut app, 'b');
     assert_eq!(sent(&mut commands), []);
     ctrl(&mut app, 'n');
     assert_eq!(sent(&mut commands), [background(None)]);

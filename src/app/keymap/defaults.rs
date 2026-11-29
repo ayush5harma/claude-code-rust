@@ -77,7 +77,7 @@ fn chat_blocked_default_bindings() -> [KeyBinding; 1] {
     )]
 }
 
-fn chat_control_default_bindings() -> [KeyBinding; 16] {
+fn chat_control_default_bindings() -> [KeyBinding; 15] {
     [
         KeyBinding::default(
             KeyContext::ChatInput,
@@ -93,13 +93,6 @@ fn chat_control_default_bindings() -> [KeyBinding; 16] {
             KeyContext::ChatInput,
             KeySpec::char('g', KeyModifiers::CONTROL),
             KeyAction::App(AppAction::OpenExternalEditor),
-        ),
-        // The official CLI uses Ctrl+B, which is readline cursor-left in this
-        // composer; Ctrl+X is unbound in every context.
-        KeyBinding::default(
-            KeyContext::ChatInput,
-            KeySpec::char('x', KeyModifiers::CONTROL),
-            KeyAction::App(AppAction::BackgroundTasks),
         ),
         KeyBinding::default(
             KeyContext::ChatInput,
@@ -169,7 +162,13 @@ fn chat_readline_default_bindings() -> [KeyBinding; 12] {
     [
         chat_input('a', KeyModifiers::CONTROL, InputAction::MoveLineStartOrUp),
         chat_input('e', KeyModifiers::CONTROL, InputAction::MoveLineEndOrDown),
-        chat_input('b', KeyModifiers::CONTROL, InputAction::MoveCharLeft),
+        // Claude Code's Ctrl+B: it backgrounds only while a task runs in the
+        // foreground, so the readline cursor-left meaning is kept otherwise.
+        KeyBinding::default(
+            KeyContext::ChatInput,
+            KeySpec::char('b', KeyModifiers::CONTROL),
+            KeyAction::App(AppAction::BackgroundTasksOrMoveLeft),
+        ),
         KeyBinding::default(
             KeyContext::ChatInput,
             KeySpec::char('d', KeyModifiers::CONTROL),

@@ -15,7 +15,6 @@ use super::events::push_submission_feedback;
 use super::{App, FullscreenView, SurfaceMode, SystemSeverity};
 use crate::agent::model::{TaskItem, TaskStatus};
 
-const NOTHING_IN_FOREGROUND: &str = "No task is running in the foreground.";
 const SELECTION_NOT_IN_FOREGROUND: &str =
     "Only an agent running in the foreground can be moved to the background.";
 const LEFT_FOREGROUND: &str = "That task was no longer running in the foreground.";
@@ -30,13 +29,13 @@ fn is_foreground(task: &TaskItem) -> bool {
 }
 
 /// From the composer: every foreground task, as Ctrl+B does in the official CLI.
+/// Sends nothing and answers false when no task runs in the foreground, so the
+/// key keeps its readline cursor-left meaning, as Claude Code's Ctrl+B does.
 pub(crate) fn background_all(app: &mut App) -> bool {
-    if app.session_runtime.session_id.is_none() {
+    if app.session_runtime.session_id.is_none()
+        || !app.sdk_inventory.tasks.iter().any(is_foreground)
+    {
         return false;
-    }
-    if !app.sdk_inventory.tasks.iter().any(is_foreground) {
-        explain(app, SystemSeverity::Info, NOTHING_IN_FOREGROUND);
-        return true;
     }
     send(app, None);
     true

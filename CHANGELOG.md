@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Features
 
-- `Ctrl+X` moves a running foreground Bash command or subagent to the background, like `Ctrl+B` in Claude Code (which stays readline cursor-left here). The turn continues with the tool's "running in the background" result, and the task row follows the SDK's own task updates. In the `Ctrl+T` list and the agents view it moves only the selected agent. Remappable as `app.background_tasks`. When nothing is running in the foreground, or the SDK refuses (background tasks disabled for the session), a notice says so.
+- `Ctrl+B` moves a running foreground Bash command or subagent to the background, as in Claude Code. The turn continues with the tool's "running in the background" result, and the task row follows the SDK's own task updates. With nothing running in the foreground, `Ctrl+B` keeps its readline meaning and moves the cursor left. In the `Ctrl+T` list and the agents view it moves only the selected agent. The action is `app.background_tasks_or_move_left`. When the SDK refuses (background tasks disabled for the session) or the named task already left the foreground, a notice says so.
 
 ### Dependencies
 

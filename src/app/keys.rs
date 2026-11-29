@@ -203,7 +203,6 @@ fn should_ignore_key_during_paste(app: &mut App, key: KeyEvent) -> bool {
                 | AppAction::Quit
                 | AppAction::Redraw
                 | AppAction::CancelTurn
-                | AppAction::BackgroundTasks
         ))
     ) {
         return false;
@@ -344,7 +343,13 @@ fn execute_app_action(app: &mut App, action: AppAction) -> KeyOutcome {
                 handle_turn_control(app).into()
             }
         }
-        AppAction::BackgroundTasks => super::background_tasks::background_all(app).into(),
+        AppAction::BackgroundTasksOrMoveLeft => {
+            if super::background_tasks::background_all(app) {
+                true.into()
+            } else {
+                execute_input_action(app, InputAction::MoveCharLeft)
+            }
+        }
         AppAction::SubmitInput => handle_submit(app).into(),
         AppAction::FocusPromptOrAcceptSuggestion => (mention::commit_literal_if_active(app)
             || slash::request_completion(app)

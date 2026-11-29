@@ -675,9 +675,9 @@ pub(crate) fn handle_list_key(app: &mut App, key: KeyEvent) {
 /// The chat's background key, so the list and the view answer to a remapped one too.
 fn is_background_key(app: &App, key: KeyEvent) -> bool {
     use crate::app::keymap::{AppAction, KeyAction, KeyContext};
-    app.keymap
-        .resolve_event(KeyContext::ChatInput, key)
-        .is_some_and(|binding| binding.action == KeyAction::App(AppAction::BackgroundTasks))
+    app.keymap.resolve_event(KeyContext::ChatInput, key).is_some_and(|binding| {
+        binding.action == KeyAction::App(AppAction::BackgroundTasksOrMoveLeft)
+    })
 }
 
 pub(crate) fn handle_key(app: &mut App, key: KeyEvent) {
