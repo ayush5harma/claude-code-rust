@@ -795,7 +795,8 @@
           "CwdChanged",
           "FileChanged",
           "DirectoryAdded",
-          "MessageDisplay"
+          "MessageDisplay",
+          "PreSkillShellCommand"
         ]
       },
       "options": [],

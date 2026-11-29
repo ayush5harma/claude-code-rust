@@ -83,6 +83,8 @@ const STARTUP_REASONS = {
   worktree_unverified: true,
   cli_version_too_old: true,
   bypass_root: true,
+  initialize_fields_not_delivered: true,
+  sideload_flags_disabled: true,
 } satisfies Record<import("@anthropic-ai/claude-agent-sdk").SDKStartupFailureReason, boolean>;
 
 test("startup message dispatch retains each structured reason and exclusively owns the correlated failure", async () => {
