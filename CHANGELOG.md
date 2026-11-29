@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Features
+
+- `Ctrl+X` moves a running foreground Bash command or subagent to the background, like `Ctrl+B` in Claude Code (which stays readline cursor-left here). The turn continues with the tool's "running in the background" result, and the task row follows the SDK's own task updates. In the `Ctrl+T` list and the agents view it moves only the selected agent. Remappable as `app.background_tasks`. When nothing is running in the foreground, or the SDK refuses (background tasks disabled for the session), a notice says so.
+
 ### Dependencies
 
 - Agent SDK 0.3.332 (Claude Code 2.1.332). The bridge asks the SDK for the permission mode now in effect after `/mode` and publishes that one, `SetGoal` replaces the renamed `ProposeGoal` in the host's disallowed tools, and the settings editor lists the new `PreSkillShellCommand` hook event.

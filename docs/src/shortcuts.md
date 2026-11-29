@@ -39,6 +39,7 @@ Open `/plugins`. `Left` and `Right` switch between Installed, Plugins, Marketpla
 | `Up`, `Down` | Select a subagent. |
 | `Enter` | Open the selected subagent's saved transcript. |
 | `s` | Ask the selected running subagent to stop. |
+| `Ctrl+X` | Move the selected subagent to the background while its tool call still waits on it. |
 | `r` | Check again which subagents have a saved transcript, and read the selected subagent's response again. |
 | `Page Up`, `Page Down` | Scroll the selected subagent's details. |
 | `Esc` | Return to chat with the draft unchanged. |
@@ -55,6 +56,7 @@ In a transcript, `Up` and `Down` scroll, `Page Up` and `Page Down` scroll by a p
 | `Page Up`, `Page Down` | Scroll the selected subagent's details. |
 | `Enter` | Open the selected subagent's saved transcript. |
 | `s` | Ask the selected running subagent to stop. |
+| `Ctrl+X` | Move the selected subagent to the background while its tool call still waits on it. |
 | `r` | Check again which subagents have a saved transcript. |
 | `Esc` | Return to chat with the draft unchanged. |
 
@@ -71,7 +73,8 @@ In a transcript, `Up` and `Down` scroll, `Page Up` and `Page Down` scroll by a p
 | `Ctrl+D` | Delete after the cursor, or quit when the draft is empty. |
 | `Ctrl+G` | Edit the draft in `$VISUAL` or `$EDITOR`. A failed editor preserves the draft. |
 | `Ctrl+O` | Show a snapshot of retained user, assistant and visible tool text; press again or `Esc` to close. Reopen to refresh. |
-| `Ctrl+T` | Show Plan, Agents and Other tasks. Up/Down selects an agent; Enter opens it in the [Agents view](#agents-view). Press again or `Esc` to close. |
+| `Ctrl+T` | Show Plan, Agents and Other tasks. Up/Down selects an agent; Enter opens it in the [Agents view](#agents-view). `Ctrl+X` moves the selected agent to the background. Press again or `Esc` to close. |
+| `Ctrl+X` | Move the running foreground Bash command or subagent to the background. The turn continues; a notice says when nothing is running in the foreground. Claude Code's own key is `Ctrl+B`, which moves the cursor here. |
 | `Alt+R` | Open the rewind picker directly. |
 | `Ctrl+F` | Search retained transcript text. |
 | `Tab` | Focus prompts or accept suggestions. |
