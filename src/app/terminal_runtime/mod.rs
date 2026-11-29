@@ -234,10 +234,21 @@ impl<I: RuntimeIo> TerminalRuntime<I> {
     }
 
     pub(crate) fn update_active_surface(&mut self, app: &mut App) -> anyhow::Result<()> {
-        match self.session_mut()? {
+        let updated = match self.session_mut()? {
             SurfaceTerminalSession::Chat(session) => session.update(app),
             SurfaceTerminalSession::Fullscreen(session) => session.draw(app),
-        }
+        };
+        // A purge replay's held update ends when nothing else is coming to draw, which is the
+        // same question the event loop asks before calling this. A replay that stops at mutable
+        // content asks for one more draw of the live suffix, so repaint counts as well.
+        let settled = updated.is_err() || !self.has_pending_surface_work(app);
+        let released = match &mut self.session {
+            Some(SurfaceTerminalSession::Chat(session)) => {
+                session.release_held_replay_frame(settled)
+            }
+            Some(SurfaceTerminalSession::Fullscreen(_)) | None => Ok(()),
+        };
+        updated.and(released)
     }
 
     pub(crate) fn invalidate_cached_chat_seed(&mut self, reason: &'static str) {

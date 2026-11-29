@@ -256,13 +256,15 @@ impl<I: TerminalIo> ChatTerminalSession<I> {
     }
 
     pub(super) fn update(&mut self, app: &mut App) -> anyhow::Result<()> {
-        let updated = self.update_with_budget(app, None);
-        // A replay that stops at mutable content asks for one more draw of the live suffix,
-        // so the screen is final only when no draw is pending either.
-        let settled =
-            updated.is_err() || (!self.has_pending_work() && !app.surface_dirty.chat.repaint);
-        let released = self.terminal.release_held_replay_frame(settled, Instant::now());
-        updated.and(released)
+        // A hold can outlive its terminal owner (a child took the terminal and the mode list
+        // ended the update there). Drop it once expired, before this update draws into it.
+        self.terminal.release_held_replay_frame(false, Instant::now())?;
+        self.update_with_budget(app, None)
+    }
+
+    /// `settled` is the runtime's answer to whether another draw is coming.
+    pub(super) fn release_held_replay_frame(&mut self, settled: bool) -> anyhow::Result<()> {
+        self.terminal.release_held_replay_frame(settled, Instant::now())
     }
 
     fn update_with_budget(
