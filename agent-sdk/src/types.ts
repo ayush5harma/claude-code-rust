@@ -1006,6 +1006,12 @@ export type BridgeCommand =
       agent: string | null;
     }
   | {
+      command: "add_directory";
+      session_id: string;
+      /** Absolute path; Rust has already resolved and checked it. */
+      directory: string;
+    }
+  | {
       command: "set_ultracode";
       session_id: string;
       enabled: boolean;
@@ -1334,6 +1340,7 @@ export type BridgeEvent =
       error_count: number;
     }
   | { event: "runtime_reload_failed"; session_id: string; message: string }
+  | { event: "directory_added"; session_id: string; directory: string }
   | {
       event: "skills_and_styles_reloaded";
       session_id: string;

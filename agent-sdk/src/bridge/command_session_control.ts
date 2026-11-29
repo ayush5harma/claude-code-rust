@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { rememberColorPrompt } from "./session_color.js";
 import type { Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { BridgeCommand, EffortLevel, FastModeSnapshot, ReloadOutcome } from "../types.js";
@@ -59,6 +60,7 @@ type SessionControlCommand = Extract<
       | "set_effort"
       | "set_thinking"
       | "set_agent"
+      | "add_directory"
       | "set_ultracode"
       | "refresh_ultracode"
       | "set_fast_mode"
@@ -124,6 +126,9 @@ export async function handleSessionControlCommand(
       return;
     case "set_agent":
       await setAgent(command, requestId, deps);
+      return;
+    case "add_directory":
+      await addDirectory(command, requestId);
       return;
     case "set_ultracode":
     case "refresh_ultracode":
@@ -365,6 +370,45 @@ async function setThinking(
     if (accepted) emitSessionUpdate(session.sessionId, { type: "config_option_update", option_id: "alwaysThinkingEnabled", value: null });
     slashError(session.sessionId, `Failed to change thinking: ${String(error)}`, requestId);
   }
+}
+
+/**
+ * Adds a working directory to the running session through the SDK's flag-settings layer, which
+ * lives in the session process only: nothing is written to a settings file, and a new or resumed
+ * session starts without it. The layer replaces the whole `additionalDirectories` array on every
+ * apply, so each call sends every directory added so far; the list is only extended after the SDK
+ * accepts, so a refused directory is never resent. Directories given at launch are a separate
+ * option and are unaffected by the replacement.
+ */
+async function addDirectory(
+  command: Extract<SessionControlCommand, { command: "add_directory" }>,
+  requestId: string | undefined,
+): Promise<void> {
+  const session = requireSession(command.session_id, requestId);
+  if (!session) return;
+  if (!isAbsolute(command.directory)) {
+    slashError(
+      session.sessionId,
+      `Cannot add ${command.directory}: the directory must be an absolute path.`,
+      requestId,
+    );
+    return;
+  }
+  const added = session.addedDirectories ?? [];
+  const directories = added.includes(command.directory) ? added : [...added, command.directory];
+  try {
+    await session.query.applyFlagSettings({ permissions: { additionalDirectories: directories } });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    slashError(session.sessionId, `The SDK refused to add ${command.directory}: ${message}`, requestId);
+    return;
+  }
+  session.addedDirectories = directories;
+  if (session.closing) return;
+  writeEvent(
+    { event: "directory_added", session_id: session.sessionId, directory: command.directory },
+    requestId,
+  );
 }
 
 async function setAgent(

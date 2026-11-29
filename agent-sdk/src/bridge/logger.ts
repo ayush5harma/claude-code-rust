@@ -143,6 +143,7 @@ function commandSessionId(command: BridgeCommand): string | undefined {
     case "set_effort":
     case "set_thinking":
     case "set_agent":
+    case "add_directory":
     case "set_ultracode":
     case "refresh_ultracode":
     case "inspect_settings":
@@ -201,6 +202,7 @@ function commandToolCallId(command: BridgeCommand): string | undefined {
     case "set_effort":
     case "set_thinking":
     case "set_agent":
+    case "add_directory":
     case "set_ultracode":
     case "refresh_ultracode":
     case "inspect_settings":
@@ -266,6 +268,7 @@ function eventToolCallId(event: BridgeEvent): string | undefined {
     case "runtime_reload_held":
     case "runtime_reload_failed":
     case "skills_and_styles_reloaded":
+    case "directory_added":
     case "skills_and_styles_reload_expired":
     case "session_replaced":
     case "initialized":
@@ -353,6 +356,7 @@ function protocolEventLevel(event: BridgeEvent): LogLevel {
     case "runtime_reload_completed":
     case "plugin_inventory":
     case "skills_and_styles_reloaded":
+    case "directory_added":
     case "skills_and_styles_reload_expired":
     case "mcp_set_servers_result":
     case "user_message_queued":
